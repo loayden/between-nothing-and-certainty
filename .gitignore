@@ -1,0 +1,12 @@
+node_modules/
+.data/
+.playwright-cli/
+output/
+.env
+dist/
+private/
+test-results/
+playwright-report/
+*.tsbuildinfo
+__pycache__/
+.DS_Store
