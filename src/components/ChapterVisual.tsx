@@ -44,18 +44,18 @@ export function ChapterVisual({ media, onOpenSource }: { media: ChapterMedia; on
           <small>{media.image.credit}</small>
         </div>
         <details className="visual-details">
-          <summary aria-label="تفاصيل الصورة ومصدرها"><ChevronDown size={16} /><span>التفاصيل</span></summary>
+          <summary aria-label="تفاصيل الصورة ومصدرها"><ChevronDown size={16} aria-hidden="true" /><span>التفاصيل</span></summary>
           <div>
             <p>صورة فوتوغرافية تحريرية مرتبطة بموضوع الفصل. لا تمثل محتوى حرفيًا من المخطوط ولا تُقدَّم بوصفها دليلًا علميًا.</p>
-            <a href={media.image.source} target="_blank" rel="noreferrer">المصدر والترخيص <ExternalLink size={13} /></a>
-            {onOpenSource && <button type="button" onClick={() => onOpenSource(chapter.startPage)}>افتح موضع المخطوط · ص {chapter.startPage}<ArrowUpLeft size={14} /></button>}
+            <a href={media.image.source} target="_blank" rel="noreferrer">المصدر والترخيص <ExternalLink size={13} aria-hidden="true" /></a>
+            {onOpenSource && <button type="button" onClick={() => onOpenSource(chapter.startPage)}>افتح موضع المخطوط · ص {chapter.startPage}<ArrowUpLeft size={14} aria-hidden="true" /></button>}
           </div>
         </details>
       </figcaption>
       {media.video && <div className="chapter-video-link">
         <span className="video-kicker">مشاهدة من المصدر</span>
         <div><strong>{media.video.title}</strong><p>{media.video.description}</p></div>
-        <a href={media.video.href} target="_blank" rel="noreferrer" aria-label={`مشاهدة: ${media.video.title} على ${media.video.publisher}`}><span>افتح صفحة الفيديو</span><ExternalLink size={16} /></a>
+        <a href={media.video.href} target="_blank" rel="noreferrer" aria-label={`مشاهدة: ${media.video.title} على ${media.video.publisher}`}><span>افتح صفحة الفيديو</span><ExternalLink size={16} aria-hidden="true" /></a>
       </div>}
     </figure>
   )

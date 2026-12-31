@@ -102,13 +102,13 @@ export function ArabicAudioPlayer({ chapterId, blocks, onCurrentBlock, onClose }
   const percent = items.length ? ((safeIndex + (playing || paused ? 1 : 0)) / items.length) * 100 : 0
 
   return <section className="arabic-audio-player" aria-label="مشغل القراءة الصوتية" dir="rtl">
-    <div className="audio-player-topline"><span className="audio-player-mark">صوت</span><div><strong>قراءة صوتية عربية</strong><small>صوت الجهاز · قد تختلف الجودة حسب المتصفح</small></div><button type="button" className="audio-close" aria-label="إغلاق مشغل الصوت" onClick={stopAndClose}><X size={17} /></button></div>
+    <div className="audio-player-topline"><span className="audio-player-mark">صوت</span><div><strong>قراءة صوتية عربية</strong><small>صوت الجهاز · قد تختلف الجودة حسب المتصفح</small></div><button type="button" className="audio-close" aria-label="إغلاق مشغل الصوت" onClick={stopAndClose}><X size={17} aria-hidden="true" /></button></div>
     <div className="audio-track-line"><span>{current?.block.type === "reflection" ? "وقفة تأمل" : `الفصل ${chapterId.replace("chapter-", "")}`}</span><span>{safeIndex + 1} / {items.length || 0}</span></div>
     <div className="audio-progress" role="progressbar" aria-label="تقدم القراءة الصوتية" aria-valuemin={0} aria-valuemax={items.length || 1} aria-valuenow={items.length ? safeIndex + (playing ? 1 : 0) : 0}><span style={{ width: `${percent}%` }} /></div>
     <div className="audio-controls">
-      <button type="button" aria-label="الفقرة السابقة" title="الفقرة السابقة" disabled={!items.length || safeIndex === 0} onClick={() => changeIndex(-1)}><SkipForward size={18} /></button>
-      <button type="button" className="audio-play" aria-label={playing ? "إيقاف مؤقت" : paused ? "استئناف القراءة" : "تشغيل القراءة"} disabled={!voice || !items.length} onClick={togglePlayback}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
-      <button type="button" aria-label="الفقرة التالية" title="الفقرة التالية" disabled={!items.length || safeIndex >= items.length - 1} onClick={() => changeIndex(1)}><SkipBack size={18} /></button>
+      <button type="button" aria-label="الفقرة السابقة" title="الفقرة السابقة" disabled={!items.length || safeIndex === 0} onClick={() => changeIndex(-1)}><SkipForward size={18} aria-hidden="true" /></button>
+      <button type="button" className="audio-play" aria-label={playing ? "إيقاف مؤقت" : paused ? "استئناف القراءة" : "تشغيل القراءة"} disabled={!voice || !items.length} onClick={togglePlayback}>{playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}</button>
+      <button type="button" aria-label="الفقرة التالية" title="الفقرة التالية" disabled={!items.length || safeIndex >= items.length - 1} onClick={() => changeIndex(1)}><SkipBack size={18} aria-hidden="true" /></button>
       <label className="audio-rate">السرعة<select aria-label="سرعة القراءة" value={rate} onChange={(event) => setRate(Number(event.target.value))}>{[0.75, 1, 1.25, 1.5].map((value) => <option key={value} value={value}>{value}×</option>)}</select></label>
     </div>
     {voices.length > 1 && <label className="audio-voice">صوت الجهاز<select aria-label="الصوت العربي" value={voice?.voiceURI ?? ""} onChange={(event) => setVoiceURI(event.target.value)}>{voices.map((item) => <option value={item.voiceURI} key={item.voiceURI}>{item.name} · {item.lang}</option>)}</select></label>}

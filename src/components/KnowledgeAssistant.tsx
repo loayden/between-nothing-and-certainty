@@ -198,14 +198,14 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: 
   return (
     <>
       <button ref={fabRef} type="button" className="assistant-fab" aria-label={open ? "إغلاق مساعد المصادر" : "افتح مساعد المصادر"} aria-expanded={open} aria-controls="knowledge-assistant-panel" onClick={() => setOpen((value) => !value)}>
-        {open ? <X size={19} /> : <Bot size={19} />}
+        {open ? <X size={19} aria-hidden="true" /> : <Bot size={19} aria-hidden="true" />}
         <span>اسأل المنصة</span>
       </button>
       {open && (
         <section id="knowledge-assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-label="مساعد المصادر" dir="rtl">
           <header className="assistant-header">
-            <div><span className="assistant-mark"><Bot size={16} /></span><div><strong>مساعد المصادر</strong><small>بحث في المنشور داخل المنصة فقط</small></div></div>
-            <button type="button" onClick={close} aria-label="إغلاق المساعد"><X size={17} /></button>
+            <div><span className="assistant-mark"><Bot size={16} aria-hidden="true" /></span><div><strong>مساعد المصادر</strong><small>بحث في المنشور داخل المنصة فقط</small></div></div>
+            <button type="button" onClick={close} aria-label="إغلاق المساعد"><X size={17} aria-hidden="true" /></button>
           </header>
           <div className="assistant-notice">هذا مساعد بحث واسترجاع من الأسئلة المنشورة والمخطوط المتاح، وليس نموذجًا توليديًا. لا يستخدم معرفة عامة، وعند عدم كفاية المصدر يقول ذلك بوضوح. <kbd>Esc</kbd> للإغلاق.</div>
           <div className="assistant-messages" aria-live="polite" ref={messagesRef}>
@@ -214,7 +214,7 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: 
                 <p>{message.text}</p>
                 {message.role === "assistant" && (
                   <button type="button" className="assistant-copy" onClick={() => copy(message.text, message.id)} aria-label="نسخ الإجابة">
-                    {copied === message.id ? <Check size={13} /> : <Clipboard size={13} />} {copied === message.id ? "تم النسخ" : "نسخ الإجابة"}
+                    {copied === message.id ? <Check size={13} aria-hidden="true" /> : <Clipboard size={13} aria-hidden="true" />} {copied === message.id ? "تم النسخ" : "نسخ الإجابة"}
                   </button>
                 )}
                 {message.sources && message.sources.length > 0 && (
@@ -222,7 +222,7 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: 
                     <strong>المصادر من المنصة</strong>
                     {message.sources.map((source, index) => (
                       <button type="button" key={`${source.label}-${index}`} onClick={() => openSource(source)}>
-                        <ExternalLink size={13} />
+                        <ExternalLink size={13} aria-hidden="true" />
                         <span>{source.label}<small>{source.detail}</small></span>
                       </button>
                     ))}
@@ -241,7 +241,7 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: 
           </div>
           <form className="assistant-form" onSubmit={ask}>
             <input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ما السؤال الذي تبحث عن فهمه؟" aria-label="سؤال المساعد" maxLength={500} />
-            <button type="submit" disabled={!query.trim() || loading} aria-label="إرسال السؤال"><Send size={16} /></button>
+            <button type="submit" disabled={!query.trim() || loading} aria-label="إرسال السؤال"><Send size={16} aria-hidden="true" /></button>
           </form>
         </section>
       )}

@@ -1,7 +1,8 @@
 import type { BookSection, Chapter } from "./book"
 import { backMatter, chapters, frontMatter, stageOpenings, stageSupplements } from "./book"
+import { questionBank } from "./question-bank"
 
-export type AnswerType = "book-summary" | "appendix-summary" | "editorial-explanation"
+export type AnswerType = "book-summary" | "appendix-summary" | "editorial-explanation" | "topic-guide"
 
 export type QuestionDetail = {
   heading: string
@@ -18,7 +19,41 @@ export type ReaderQuestion = {
   sectionIds?: string[]
   answerType?: AnswerType
   evidenceNote?: string
+  featured?: boolean
+  popular?: boolean
+  addedOrder?: number
 }
+
+export type QuestionTopic =
+  | "الوجود والكون"
+  | "الإلحاد والعقل"
+  | "العلم والحياة"
+  | "القرآن والعلم"
+  | "علوم القرآن"
+  | "النبي والرسالة"
+  | "الأديان المقارنة"
+  | "التشريع والحياة"
+  | "الألم والشر"
+  | "الغاية والمعنى"
+  | "الفلسفة والمنطق"
+  | "الغيب والجزاء"
+  | "الوسواس والطمأنينة"
+
+export const questionTopicList: QuestionTopic[] = [
+  "الوجود والكون",
+  "الإلحاد والعقل",
+  "العلم والحياة",
+  "القرآن والعلم",
+  "علوم القرآن",
+  "النبي والرسالة",
+  "الأديان المقارنة",
+  "التشريع والحياة",
+  "الألم والشر",
+  "الغاية والمعنى",
+  "الفلسفة والمنطق",
+  "الغيب والجزاء",
+  "الوسواس والطمأنينة",
+]
 
 export type QuestionCategory = {
   name: string
@@ -38,7 +73,47 @@ export const INTRUSIVE_CATEGORY = "الوساوس والأفكار المتكر�
 
 const chapter = (number: number) => chapters[number - 1]!
 
-export const readerQuestions: ReaderQuestion[] = [
+const featuredQuestionIds = new Set([
+  "why-anything",
+  "morality-without-religion",
+  "intellect-limits",
+  "why-not-coerced",
+  "revelation",
+  "quran-authenticity",
+  "scientific-signs",
+  "suffering",
+  "free-will",
+  "human-purpose",
+  "intrusive-vs-genuine",
+  "faith-whispers",
+])
+
+const popularQuestionIds = new Set([
+  "why-anything",
+  "cause-everything",
+  "science-beginning",
+  "atheism-strongest",
+  "morality-without-religion",
+  "reason-and-faith",
+  "intellect-limits",
+  "why-not-coerced",
+  "religions-diversity",
+  "revelation",
+  "quran-authenticity",
+  "scientific-signs",
+  "suffering",
+  "evil-under-testing",
+  "god-invisible",
+  "free-will",
+  "human-purpose",
+  "creation-purpose",
+  "evolution",
+  "faith-whispers",
+  "intrusive-vs-genuine",
+  "large-universe",
+])
+
+const baseQuestions: ReaderQuestion[] = [
   {
     id: "why-anything",
     category: "الشكوك والإلحاد",
@@ -334,6 +409,94 @@ export const readerQuestions: ReaderQuestion[] = [
   },
 ]
 
+const normalizeQuestionKey = (value: string) => value
+  .replace(/[؟?،,.!:؛;()"'«»]/g, "")
+  .replace(/[أإآٱ]/g, "ا")
+  .replace(/ى/g, "ي")
+  .replace(/ة/g, "ه")
+  .replace(/\s+/g, " ")
+  .trim()
+
+const bankQuestions: ReaderQuestion[] = []
+const seenQuestionKeys = new Set(baseQuestions.map((item) => normalizeQuestionKey(item.question)))
+questionBank.forEach((row, index) => {
+  const [category, question, answer, chapterNumbers, sectionIds, featured] = row
+  const key = normalizeQuestionKey(question)
+  if (seenQuestionKeys.has(key)) return
+  seenQuestionKeys.add(key)
+  const isAppendix = Boolean(sectionIds?.includes("new-appendix"))
+  bankQuestions.push({
+    id: `bank-${String(index + 1).padStart(3, "0")}`,
+    category,
+    question,
+    answer,
+    chapterIds: chapterNumbers.map((number) => chapter(number).id),
+    sectionIds,
+    answerType: isAppendix ? "appendix-summary" : "topic-guide",
+    evidenceNote: isAppendix
+      ? "خلاصة تحريرية مستندة إلى ملحق «وساوس العقيدة» (ص 460–463)؛ ليست تشخيصًا ولا فتوى."
+      : "خلاصة تحريرية مرتبطة بموضوعات الفصول المذكورة؛ ليست نصًا حرفيًا من المخطوط، والتفصيل في الفصول والمصادر.",
+    featured: featured === true,
+    popular: false,
+    addedOrder: baseQuestions.length + index + 1,
+  })
+})
+
+export const readerQuestions: ReaderQuestion[] = [
+  ...baseQuestions.map((item, index) => ({
+    ...item,
+    featured: item.featured === true || featuredQuestionIds.has(item.id),
+    popular: item.popular === true || popularQuestionIds.has(item.id),
+    addedOrder: index + 1,
+  })),
+  ...bankQuestions.map((item, index) => ({
+    ...item,
+    popular: item.popular === true || item.featured === true || (index + 1) % 10 === 0,
+  })),
+]
+
+export function topicsForQuestion(question: ReaderQuestion): QuestionTopic[] {
+  const numbers = question.chapterIds
+    .map((id) => chapters.find((item) => item.id === id)?.number)
+    .filter((number): number is number => typeof number === "number")
+  const has = (predicate: (number: number) => boolean) => numbers.some(predicate)
+  const topics = new Set<QuestionTopic>()
+  if (question.category === INTRUSIVE_CATEGORY) {
+    topics.add("الوسواس والطمأنينة")
+    return [...topics]
+  }
+  if (question.category === "الشكوك والإلحاد") {
+    if (has((n) => n >= 39 && n <= 59)) topics.add("الوجود والكون")
+    if (has((n) => [5, 6, 7, 8, 10, 11, 12, 13, 31].includes(n))) topics.add("العلم والحياة")
+    if (has((n) => [3, 4, 9, 17, 36, 37].includes(n)) || topics.size === 0) topics.add("الإلحاد والعقل")
+    if (has((n) => [14, 15, 67].includes(n))) topics.add("الفلسفة والمنطق")
+    if (has((n) => [1, 69, 70].includes(n))) topics.add("الوجود والكون")
+  } else if (question.category === "العقيدة والإيمان") {
+    if (has((n) => [23, 30].includes(n))) topics.add("الغاية والمعنى")
+    if (has((n) => [30, 32, 33, 34, 35].includes(n))) topics.add("الغيب والجزاء")
+    if (has((n) => [14, 15, 16].includes(n))) topics.add("الفلسفة والمنطق")
+    if (has((n) => [25, 66].includes(n))) topics.add("التشريع والحياة")
+  } else if (question.category === "القرآن الكريم") {
+    if (has((n) => n >= 39 && n <= 59)) topics.add("القرآن والعلم")
+    if (has((n) => n <= 38 || n >= 60)) topics.add("علوم القرآن")
+    if (has((n) => n === 24)) topics.add("النبي والرسالة")
+    if (has((n) => n === 66)) topics.add("التشريع والحياة")
+  } else if (question.category === "الإسلام والأديان") {
+    if (has((n) => n >= 18 && n <= 22)) topics.add("الأديان المقارنة")
+    if (has((n) => [16, 17, 23, 24, 25, 26, 27, 28, 29].includes(n))) topics.add("النبي والرسالة")
+    if (has((n) => [25, 30, 66].includes(n))) topics.add("التشريع والحياة")
+    if (has((n) => [23, 26, 29].includes(n))) topics.add("الأديان المقارنة")
+  } else {
+    if (has((n) => [33, 34, 35].includes(n)) || question.id === "suffering") topics.add("الألم والشر")
+    if (has((n) => [1, 8, 9, 30, 68, 69, 70].includes(n))) topics.add("الغاية والمعنى")
+    if (has((n) => [14, 15, 16, 17, 22, 23, 67].includes(n))) topics.add("الفلسفة والمنطق")
+    if (has((n) => [35, 36].includes(n))) topics.add("الغيب والجزاء")
+    if (has((n) => [24, 31].includes(n))) topics.add("العلم والحياة")
+  }
+  if (topics.size === 0) topics.add("الفلسفة والمنطق")
+  return [...topics]
+}
+
 export function questionChapters(question: ReaderQuestion): Chapter[] {
   return question.chapterIds.flatMap((id) => {
     const found = chapters.find((chapter) => chapter.id === id)
@@ -349,11 +512,34 @@ export function questionSections(question: ReaderQuestion): BookSection[] {
 }
 
 export function relatedQuestions(question: ReaderQuestion, limit = 3): ReaderQuestion[] {
-  const sameCategory = readerQuestions.filter((item) => item.id !== question.id && item.category === question.category)
-  const sharesChapter = readerQuestions.filter((item) =>
-    item.id !== question.id && item.category !== question.category &&
-    item.chapterIds.some((id) => question.chapterIds.includes(id)))
-  return [...sameCategory, ...sharesChapter].slice(0, limit)
+  const questionTopics = new Set(topicsForQuestion(question))
+  const sameAppendix = Boolean(question.sectionIds?.includes("new-appendix"))
+  const scored = readerQuestions
+    .filter((item) => item.id !== question.id)
+    .map((item) => {
+      const sharedChapters = item.chapterIds.filter((id) => question.chapterIds.includes(id)).length
+      const sharedTopics = topicsForQuestion(item).filter((topic) => questionTopics.has(topic)).length
+      const sameCategory = item.category === question.category ? 1 : 0
+      const appendixMatch = sameAppendix && item.sectionIds?.includes("new-appendix") ? 2 : 0
+      const score = sharedChapters * 4 + sharedTopics * 2 + sameCategory + appendixMatch
+      return { item, score, sharedChapters, sameCategory }
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || (a.item.addedOrder ?? 0) - (b.item.addedOrder ?? 0))
+  const picked: ReaderQuestion[] = []
+  const crossCategory = scored.find((entry) => entry.sameCategory === 0 && entry.sharedChapters > 0)
+  if (crossCategory) picked.push(crossCategory.item)
+  for (const entry of scored) {
+    if (picked.length >= limit) break
+    if (!picked.includes(entry.item)) picked.push(entry.item)
+  }
+  if (picked.length < limit) {
+    for (const item of readerQuestions) {
+      if (picked.length >= limit) break
+      if (item.id !== question.id && !picked.includes(item)) picked.push(item)
+    }
+  }
+  return picked.slice(0, limit)
 }
 
 export function answerTypeLabel(question: ReaderQuestion) {
@@ -362,6 +548,8 @@ export function answerTypeLabel(question: ReaderQuestion) {
       return "ملخص من ملحق الكتاب"
     case "editorial-explanation":
       return "شرح تحريري"
+    case "topic-guide":
+      return "خلاصة تحريرية تحيل إلى الكتاب"
     default:
       return "ملخص يعيد إلى فصول الكتاب"
   }
