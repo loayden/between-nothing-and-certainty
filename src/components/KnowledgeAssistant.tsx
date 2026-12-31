@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Bot, Check, Clipboard, ExternalLink, Send, X } from "lucide-react"
+import { Bot, Check, Clipboard, ExternalLink, MessageCircleQuestion, Send, X } from "lucide-react"
 import { chapters, type BookSection, type Chapter } from "../content/book"
 import { loadManuscript, searchBook, type SearchHit } from "../content/reader"
 import { questionSections, relatedQuestions, type ReaderQuestion } from "../content/questions"
@@ -198,8 +198,8 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit, co
 
   return (
     <>
-      <button ref={fabRef} type="button" className={`assistant-fab ${compact ? "assistant-fab-compact" : ""}`} aria-label={open ? "إغلاق مساعد المصادر" : "افتح مساعد المصادر"} aria-expanded={open} aria-controls="knowledge-assistant-panel" onClick={() => setOpen((value) => !value)}>
-        {open ? <X size={compact ? 17 : 19} aria-hidden="true" /> : <Bot size={compact ? 17 : 19} aria-hidden="true" />}
+      <button ref={fabRef} type="button" className={`assistant-fab ${compact ? "assistant-fab-compact" : ""}`} aria-label={open ? "إغلاق مساعد المصادر" : "افتح مساعد المصادر"} title={compact ? "مساعد المصادر — بحث في الكتاب والأسئلة المنشورة" : undefined} aria-expanded={open} aria-controls="knowledge-assistant-panel" onClick={() => setOpen((value) => !value)}>
+        {open ? <X size={compact ? 18 : 19} aria-hidden="true" /> : compact ? <MessageCircleQuestion size={18} aria-hidden="true" /> : <Bot size={19} aria-hidden="true" />}
         {!compact && <span>اسأل المنصة</span>}
       </button>
       {open && (

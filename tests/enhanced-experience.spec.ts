@@ -347,12 +347,21 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   await expect(page.locator("#reader-article h1")).toBeVisible()
   await expect(page.locator(".reader-swipe-hint")).toBeVisible()
   await expect(page.locator(".reader-mobile-progress")).toBeVisible()
+  await expect(page.getByRole("progressbar", { name: /تقدم القراءة داخل الفصل/u })).toHaveAttribute("aria-valuenow", "0")
+  await expect(page.getByRole("button", { name: "التحويل إلى القراءة المتصلة" })).toBeVisible()
   const bookTouchAction = await page.locator(".book-page").first().evaluate((element) => getComputedStyle(element).touchAction)
   expect(bookTouchAction).toContain("pan-y")
   const navPosition = await page.locator(".page-navigation.page-navigation-bottom").evaluate((element) => getComputedStyle(element).position)
   expect(navPosition).toBe("sticky")
   const readerWidth = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(readerWidth).toBeLessThanOrEqual(0)
+
+  await page.setViewportSize({ width: 320, height: 740 })
+  await expect(page.getByRole("button", { name: "فتح فهرس الفصول" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "بحث في الكتاب" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "التحويل إلى القراءة المتصلة" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "إظهار أدوات القراءة" })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
 test("reader hides global navigation, reveals it on demand and keeps reading tools quiet", async ({ page, isMobile }) => {
@@ -369,10 +378,12 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   const assistant = page.locator(".assistant-fab-compact")
   await expect(assistant).toBeVisible()
   await expect(assistant).toHaveAccessibleName("افتح مساعد المصادر")
+  await expect(assistant).toHaveAttribute("title", /بحث في الكتاب والأسئلة المنشورة/u)
   await expect(assistant).not.toContainText("اسأل المنصة")
   const assistantBox = await assistant.boundingBox()
   expect(assistantBox).not.toBeNull()
-  expect(assistantBox!.width).toBeLessThanOrEqual(40)
+  expect(assistantBox!.width).toBeLessThanOrEqual(44)
+  if (isMobile) expect(assistantBox!.width).toBeGreaterThanOrEqual(40)
 
   await revealNav.click()
   await expect(readerNav).toHaveClass(/reader-nav-visible/)
@@ -400,6 +411,7 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
 
   if (isMobile) {
     await expect(page.locator(".page-navigation.page-navigation-bottom")).toHaveCSS("position", "sticky")
+    expect(assistantBox!.height).toBeGreaterThanOrEqual(40)
     const assistantInset = await assistant.evaluate((element) => {
       const rect = element.getBoundingClientRect()
       return { top: rect.top, right: window.innerWidth - rect.right }
