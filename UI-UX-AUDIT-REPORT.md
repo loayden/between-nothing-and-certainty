@@ -31,6 +31,14 @@ The full “Ask the platform” pill sat over question progress, reader/checkout
 
 Question category counts were 8 px; topic controls were 9.5 px and 32–38 px tall. That reduced readability and made mobile filtering fiddly. Category, view, and topic controls now use 11 px labels, stronger contrast, and 44 px minimum height. Small-screen Playwright checks verify the interactive target heights at 320 px.
 
+### Follow-up refinement: navigation and reader controls
+
+- The mobile navigation drawer now has a clear title, icon-led primary destinations, a distinct quick-access group, a visible current-page state, safe-area-aware sizing, and a constrained scroll region. Its duplicate close icon was removed; the remaining close action is inside the dialog.
+- Opening the drawer now locks background scrolling, keeps keyboard focus within the dialog, hides the assistant launcher behind the modal, and restores focus/scroll behavior when closed.
+- The shared mobile menu trigger is a 44 px target and respects top safe-area insets.
+- In the reader, the sticky mobile action row now moves below the revealed header instead of being hidden behind it. The helper launcher also moves below that header while it is visible.
+- Reader progress is 10 px instead of shrinking to 7 px on narrow phones, has a visible progress track, and keeps its accessible progressbar value.
+
 ### Existing strengths retained
 
 - Arabic RTL identity and the existing typography, dark editorial discovery experience, and warmer print-oriented checkout.
@@ -43,6 +51,7 @@ Question category counts were 8 px; topic controls were 9.5 px and 32–38 px ta
 - Route inventory: **13 routes/states** in the browser sweep; no horizontal overflow was observed at the inspected 340 px or 1440 px browser widths.
 - The updated assistant was measured at 48 × 48 px on the 320 px mobile test viewport, and the open panel remained within viewport bounds.
 - Question category, view, and topic targets are checked at mobile widths for a minimum 44 px height.
+- Mobile drawer tests verify dialog labeling, active destination, single close action, background scroll lock, focus wrapping/restoration, and assistant suppression. Reader tests verify toolbar placement beneath the expanded navigation and readable progress at narrow widths.
 - Full Playwright suite after the changes: **92 passed, 2 intentional desktop skips** (94 executions).
 - `npx tsc --noEmit` and `npm run build`: passed. Build output has no Vite oversized-chunk warning.
 

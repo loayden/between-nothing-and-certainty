@@ -390,6 +390,12 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   await revealNav.click()
   await expect(readerNav).toHaveClass(/reader-nav-visible/)
   await expect(page.locator(".reader-shell > .site-nav")).toHaveCSS("position", "fixed")
+  if (isMobile) {
+    const headerBottom = await page.locator(".reader-shell > .site-nav").evaluate((element) => element.getBoundingClientRect().bottom)
+    const toolsTop = await page.locator(".reader-mobile-tools").evaluate((element) => element.getBoundingClientRect().top)
+    expect(toolsTop).toBeGreaterThanOrEqual(headerBottom - 1)
+    expect(Number.parseFloat(await page.locator(".reader-mobile-progress").evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(9)
+  }
   await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }))
   await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
   await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }))
@@ -420,7 +426,12 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
       const rect = element.getBoundingClientRect()
       return { top: rect.top, right: window.innerWidth - rect.right }
     })
-    expect(assistantInset.top).toBeLessThan(20)
+    if (await readerNav.evaluate((element) => element.classList.contains("reader-nav-visible"))) {
+      expect(assistantInset.top).toBeGreaterThanOrEqual(64)
+      expect(assistantInset.top).toBeLessThan(100)
+    } else {
+      expect(assistantInset.top).toBeLessThan(20)
+    }
     expect(assistantInset.right).toBeLessThan(20)
 
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }))

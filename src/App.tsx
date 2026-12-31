@@ -19,6 +19,7 @@ import {
   Filter,
   GraduationCap,
   Headphones,
+  House,
   Info,
   Library,
   Menu,
@@ -1320,7 +1321,7 @@ function InfoPage({ slug, onHome, onJourney, onRead, onQuestions, onSearch, onPu
   return (
     <main id="main-content" tabIndex={-1} className="info-page" dir="rtl">
       <SiteNav active="about" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      {menuOpen && <MobileMenu active="about" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       <div className="info-shell">
         <nav className="breadcrumbs" aria-label="مسار التنقل">
           <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
@@ -1403,7 +1404,7 @@ function Journey({ document, loadError, completed, bookmarks, progress, onOpen, 
   return (
     <main id="main-content" tabIndex={-1} className="journey-page" dir="rtl">
       <SiteNav active="journey" onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={() => setMenuOpen(false)} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      {menuOpen && <MobileMenu active="journey" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={() => setMenuOpen(false)} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       <section className="journey-heading">
         <div className="journey-heading-copy">
           <p className="section-kicker"><span className="kicker-rule" /> فهرس الطريق</p>
@@ -1729,7 +1730,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   return (
     <main id="main-content" tabIndex={-1} className={`reader-shell ${readerNavVisible ? "reader-nav-visible" : "reader-nav-hidden"} ${toolsOpen ? "reader-tools-open" : ""}`} data-theme={theme} dir="rtl">
       <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      {menuOpen && <MobileMenu active="reader" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       {!readerNavVisible && <button type="button" className="reader-nav-reveal" aria-label="إظهار شريط التنقل" onClick={() => setReaderNavVisible(true)}><ChevronDown size={14} aria-hidden="true" /></button>}
       <div className="reader-progress-track" aria-label={`تقدم الفصل ${Math.round(progress * 100)} بالمئة`}><span style={{ width: `${progress * 100}%` }} /></div>
       <div className={`reader-layout ${tocOpen ? "toc-is-open" : ""}`}>
@@ -1763,7 +1764,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
             <button type="button" aria-label="بحث في الكتاب" onClick={onSearch}><Search size={16} aria-hidden="true" /> <span>بحث</span></button>
             <button type="button" className="reader-mode-toggle" aria-label={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} title={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} onClick={() => onReadingMode(readingMode === "page" ? "continuous" : "page")} aria-pressed={readingMode === "continuous"}><BookOpen size={15} aria-hidden="true" /><span>{readingMode === "page" ? "متصل" : "صفحات"}</span></button>
             <button type="button" className="reader-tools-toggle" aria-label={toolsOpen ? "إخفاء أدوات القراءة" : "إظهار أدوات القراءة"} aria-expanded={toolsOpen} aria-controls="reader-tools-panel" onClick={() => setToolsOpen((value) => !value)}><SlidersHorizontal size={15} aria-hidden="true" /><span>أدوات</span></button>
-            <span className="reader-mobile-progress" role="progressbar" aria-label={`تقدم القراءة داخل الفصل: ${Math.round(progress * 100)} بالمئة`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} title={`الصفحة ${currentPage} — تقدم الفصل ${Math.round(progress * 100)} بالمئة`}>ص {currentPage} · {Math.round(progress * 100)}٪</span>
+            <span className="reader-mobile-progress" role="progressbar" aria-label={`تقدم القراءة داخل الفصل: ${Math.round(progress * 100)} بالمئة`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} title={`الصفحة ${currentPage} — تقدم الفصل ${Math.round(progress * 100)} بالمئة`} style={{ "--reader-progress": `${Math.round(progress * 100)}%` } as React.CSSProperties}>ص {currentPage} · {Math.round(progress * 100)}٪</span>
           </div>
           <p className="reader-swipe-hint" role="note"><span aria-hidden="true">↔</span> اسحب أفقيًا لتقليب الصفحة · التمرير العمودي طبيعي للقراءة</p>
           <div id="reader-tools-panel" className="reading-toolbar" aria-label="أدوات القراءة" aria-hidden={!toolsOpen} inert={!toolsOpen}>
@@ -2397,7 +2398,7 @@ function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSecti
   return (
     <main id="main-content" tabIndex={-1} className="questions-page" dir="rtl">
       <SiteNav active="questions" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      {menuOpen && <MobileMenu active="questions" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       <div className="questions-shell">
         <nav className="breadcrumbs" aria-label="مسار التنقل">
           <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
@@ -2640,12 +2641,15 @@ function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSecti
   )
 }
 
-function MobileMenu({ onClose, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo }: {
+function MobileMenu({ active, onClose, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo }: {
+  active?: "journey" | "reader" | "questions" | "about"
   onClose: () => void; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onInfo: (slug: InfoSlug) => void
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
     closeRef.current?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -2670,21 +2674,31 @@ function MobileMenu({ onClose, onHome, onJourney, onRead, onQuestions, onSearch,
     window.addEventListener("keydown", onKey)
     return () => {
       window.removeEventListener("keydown", onKey)
+      document.body.style.overflow = previousOverflow
       window.setTimeout(() => document.querySelector<HTMLElement>(".mobile-menu-trigger")?.focus(), 0)
     }
   }, [onClose])
   const go = (action: () => void) => () => { onClose(); action() }
   return <>
     <button type="button" className="mobile-menu-backdrop" aria-label="إغلاق القائمة" onClick={onClose} />
-    <div ref={panelRef} id="mobile-navigation" className="mobile-menu-panel" dir="rtl" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
-      <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={18} aria-hidden="true" /></button>
-      <button type="button" onClick={go(onHome)}>الرئيسية</button>
-      <button type="button" onClick={go(onJourney)}>الرحلة</button>
-      <button type="button" onClick={go(onRead)}>اقرأ الكتاب مجانًا</button>
-      <button type="button" onClick={go(onQuestions)}>ماذا لو سألت؟</button>
-      <a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} aria-hidden="true" /> نزّل PDF مجانًا</a>
-      <button type="button" onClick={go(onSearch)}>ابحث في الكتاب والأسئلة</button>
-      <button type="button" className="mobile-purchase-link" onClick={go(onPurchase)}>اطلب النسخة الورقية · ٩٩٩ جنيه مصري</button>
+    <div ref={panelRef} id="mobile-navigation" className="mobile-menu-panel" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="mobile-navigation-title">
+      <div className="mobile-menu-head">
+        <div><span>بين العدم واليقين</span><h2 id="mobile-navigation-title">قائمة التنقل</h2></div>
+        <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={19} aria-hidden="true" /></button>
+      </div>
+      <nav className="mobile-menu-primary" aria-label="التنقل الرئيسي">
+        <button type="button" onClick={go(onHome)}><House size={17} aria-hidden="true" /><span>الرئيسية</span></button>
+        <button type="button" className={active === "journey" ? "active" : ""} aria-current={active === "journey" ? "page" : undefined} onClick={go(onJourney)}><Compass size={17} aria-hidden="true" /><span>الرحلة</span></button>
+        <button type="button" className={active === "reader" ? "active" : ""} aria-current={active === "reader" ? "page" : undefined} onClick={go(onRead)}><BookOpen size={17} aria-hidden="true" /><span>اقرأ الكتاب مجانًا</span></button>
+        <button type="button" className={active === "questions" ? "active" : ""} aria-current={active === "questions" ? "page" : undefined} onClick={go(onQuestions)}><MessageSquarePlus size={17} aria-hidden="true" /><span>ماذا لو سألت؟</span></button>
+      </nav>
+      <p className="mobile-menu-label">وصول سريع</p>
+      <div className="mobile-menu-shortcuts">
+        <a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={16} aria-hidden="true" /> نزّل PDF مجانًا</a>
+        <button type="button" onClick={go(onSearch)}><Search size={16} aria-hidden="true" /> ابحث في الكتاب والأسئلة</button>
+      </div>
+      <button type="button" className="mobile-purchase-link" onClick={go(onPurchase)}><PackageCheck size={17} aria-hidden="true" /><span>اطلب النسخة الورقية</span><strong>٩٩٩ ج.م</strong></button>
+      <p className="mobile-menu-label">عن المنصة</p>
       <div className="mobile-menu-info">
         <button type="button" onClick={go(() => onInfo("about"))}>عن المنصة</button>
         <button type="button" onClick={go(() => onInfo("methodology"))}>المصادر والمنهجية</button>
