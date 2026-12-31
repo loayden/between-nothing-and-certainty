@@ -9,6 +9,7 @@ import {
   Command,
   Download,
   Headphones,
+  MessageCircle,
   Minus,
   PackageCheck,
   Plus,
@@ -21,9 +22,13 @@ import { estimateMinutes, getChapterBlocks, getPageBlocks, loadManuscript, loadP
 import { getChapterMedia } from "./content/chapter-media"
 import { ChapterVisual } from "./components/ChapterVisual"
 import { ArabicAudioPlayer } from "./components/ArabicAudioPlayer"
-import { questionChapters, questionSections, readerQuestions } from "./content/questions"
+import { KnowledgeAssistant } from "./components/KnowledgeAssistant"
+import { answerTypeLabel, INTRUSIVE_CATEGORY, questionCategories, questionChapters, questionSections, readerQuestions, relatedQuestions } from "./content/questions"
+import { searchQuestions } from "./content/search"
+import { INFO_PAGES, INFO_PAGES_LIST, infoSlugFromPath, supportWhatsApp, supportWhatsAppUrl, type InfoSlug } from "./content/site"
 
-type View = "opening" | "journey" | "reader" | "questions" | "checkout" | "confirmation"
+type View = "opening" | "journey" | "reader" | "questions" | "checkout" | "confirmation" | "info" | "not-found"
+type ResolvedRoute = { view: View; infoSlug: InfoSlug | null }
 type Theme = "warm" | "paper" | "night"
 type ProgressState = { chapterId: string; ratio: number; page?: number; updatedAt: number }
 type ResumeRequest = { chapterId: string; ratio: number; page?: number }
@@ -42,7 +47,24 @@ type OrderConfirmation = {
 
 const pdfDownloadUrl = "/downloads/between-nothing-and-certainty.pdf"
 const sourcePdfUrl = import.meta.env.DEV ? "/__dev/source-manuscript.pdf" : pdfDownloadUrl
-const supportWhatsApp = "+201144999221"
+
+function resolveRoute(pathname = window.location.pathname): ResolvedRoute {
+  const path = pathname.replace(/\/+$/, "") || "/"
+  if (path === "/") return { view: "opening", infoSlug: null }
+  if (path === "/journey") return { view: "journey", infoSlug: null }
+  if (path === "/questions") return { view: "questions", infoSlug: null }
+  if (path === "/checkout") return { view: "checkout", infoSlug: null }
+  if (path === "/order-confirmation") return { view: "confirmation", infoSlug: null }
+  const info = infoSlugFromPath(path)
+  if (info) return { view: "info", infoSlug: info }
+  return { view: "not-found", infoSlug: null }
+}
+
+function handleRouteClick(event: React.MouseEvent<HTMLAnchorElement>, navigate: () => void) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  navigate()
+}
 
 const progressKey = "between-reading-progress-v1"
 const bookmarksKey = "between-bookmarks-v1"
@@ -136,7 +158,10 @@ function getExcerpt(blocks: ReadingBlock[], max = 250) {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>(() => window.location.pathname === "/checkout" ? "checkout" : "opening")
+  const initialRoute = useRef<ResolvedRoute>(resolveRoute()).current
+  const [view, setView] = useState<View>(() => initialRoute.view === "confirmation" ? "opening" : initialRoute.view)
+  const [infoSlug, setInfoSlug] = useState<InfoSlug | null>(() => initialRoute.infoSlug)
+  const [questionFilter, setQuestionFilter] = useState<{ category: string; focusId: string | null; nonce: number }>({ category: "الكل", focusId: null, nonce: 0 })
   const [chapterId, setChapterId] = useState("chapter-1")
   const [pageIndex, setPageIndex] = useState(0)
   const [activeSection, setActiveSection] = useState<BookSection | null>(null)
@@ -167,6 +192,7 @@ export default function App() {
   const [searchMatch, setSearchMatch] = useState("")
   const articleRef = useRef<HTMLElement | null>(null)
   const checkoutReturnView = useRef<View>("opening")
+  const checkoutReturnPath = useRef("/")
   const chapter = chapters.find((item) => item.id === chapterId) ?? chapters[0]
   const stage = stageFor(chapter)
   const chapterIndex = chapters.findIndex((item) => item.id === chapter.id)
@@ -223,6 +249,61 @@ export default function App() {
   }, [theme, fontSize, readingMode, lineHeight, readingWidth])
 
   useEffect(() => {
+    const pageTitle = view === "opening"
+      ? "بين العدم واليقين — منصة معرفة إسلامية"
+      : view === "journey"
+        ? "الرحلة | بين العدم واليقين"
+        : view === "reader"
+          ? `${activeSection?.title ?? chapter.title} | بين العدم واليقين`
+          : view === "questions"
+            ? "اسأل وابحث | بين العدم واليقين"
+            : view === "checkout"
+              ? "طلب النسخة الورقية | بين العدم واليقين"
+              : view === "confirmation"
+                ? "تم تسجيل الطلب | بين العدم واليقين"
+                : view === "info" && infoSlug
+                  ? `${INFO_PAGES[infoSlug].title} | بين العدم واليقين`
+                  : "الصفحة غير موجودة | بين العدم واليقين"
+    const pageDocument = window.document
+    pageDocument.title = pageTitle
+    const description = view === "info" && infoSlug
+      ? INFO_PAGES[infoSlug].intro
+      : view === "questions"
+        ? "أسئلة وأجوبة موثقة المصدر في العقيدة والشكوك والقرآن والأديان والوساوس، مع إحالة إلى مواضعها في الكتاب."
+        : view === "reader"
+          ? "اقرأ كتاب بين العدم واليقين كاملًا مجانًا مع البحث والعلامات والوضع الليلي."
+          : "بين العدم واليقين — منصة معرفة إسلامية تجمع الكتاب كاملًا ومكتبة أسئلة وأجوبة ومساعد مصادر يبحث في المنشور داخل المنصة."
+    const setMeta = (selector: string, attribute: "content" | "href", value: string) => {
+      let element = pageDocument.head.querySelector<HTMLMetaElement | HTMLLinkElement>(selector)
+      if (!element) {
+        if (selector.startsWith("link")) {
+          element = pageDocument.createElement("link")
+          element.setAttribute("rel", "canonical")
+        } else {
+          element = pageDocument.createElement("meta")
+          const property = selector.match(/meta\[(?:property|name)="([^"]+)"\]/)?.[1]
+          if (!property) return
+          if (selector.includes("property=")) element.setAttribute("property", property)
+          else element.setAttribute("name", property)
+        }
+        pageDocument.head.appendChild(element)
+      }
+      element.setAttribute(attribute, value)
+    }
+    const canonicalPath = view === "confirmation" ? "/" : window.location.pathname
+    const canonicalUrl = `${window.location.origin}${canonicalPath}`
+    setMeta('meta[name="description"]', "content", description)
+    setMeta('meta[property="og:title"]', "content", pageTitle)
+    setMeta('meta[property="og:description"]', "content", description)
+    setMeta('meta[property="og:url"]', "content", canonicalUrl)
+    setMeta('meta[property="og:image"]', "content", `${window.location.origin}/assets/photos/opening-forest-1600.webp`)
+    setMeta('meta[name="twitter:title"]', "content", pageTitle)
+    setMeta('meta[name="twitter:description"]', "content", description)
+    setMeta('meta[name="twitter:image"]', "content", `${window.location.origin}/assets/photos/opening-forest-1600.webp`)
+    setMeta('link[rel="canonical"]', "href", canonicalUrl)
+  }, [view, chapter.id, activeSection?.id, infoSlug, orderConfirmation])
+
+  useEffect(() => {
     const onScroll = () => {
       documentRootStyle("--scene-drift", `${Math.min(window.scrollY * 0.13, 92)}px`)
     }
@@ -266,6 +347,7 @@ export default function App() {
     : [], [readingDocument, chapter, activeSection])
   const wordCount = useMemo(() => blocks.reduce((sum, block) => sum + block.text.split(/\s+/).length, 0), [blocks])
   const searchResults = useMemo(() => document && searchCommitted.length > 1 ? searchBook(document, searchCommitted) : [], [document, searchCommitted])
+  const questionResults = useMemo(() => searchCommitted.length > 1 ? searchQuestions(searchCommitted).slice(0, 4) : [], [searchCommitted])
   const savedChapter = progress ? chapters.find((item) => item.id === progress.chapterId) : undefined
   const readerPageCount = Math.max(1, visibleRange[1] - visibleRange[0] + 1)
   const currentReadingProgress = activeSection || readerPageCount <= 1 ? 0 : Math.min(1, pageIndex / (readerPageCount - 1))
@@ -358,6 +440,7 @@ export default function App() {
 
   function openPurchase() {
     checkoutReturnView.current = view === "checkout" || view === "confirmation" ? "opening" : view
+    checkoutReturnPath.current = window.location.pathname + window.location.search
     window.history.pushState({ betweenView: "checkout" }, "", "/checkout")
     setOrderConfirmation(null)
     setView("checkout")
@@ -365,7 +448,7 @@ export default function App() {
   }
 
   function closeCheckout() {
-    window.history.replaceState(null, "", "/")
+    window.history.replaceState(null, "", checkoutReturnPath.current || "/")
     setView(checkoutReturnView.current)
   }
 
@@ -378,21 +461,56 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      if (window.location.pathname === "/checkout") setView("checkout")
-      else if (view === "checkout") setView(checkoutReturnView.current)
-      else if (view === "confirmation") setView("opening")
+      const route = resolveRoute()
+      setMenuOpen(false)
+      setSearchOpen(false)
+      setSourceOpen(false)
+      setTocOpen(false)
+      if (route.view === "confirmation") {
+        setView(orderConfirmation ? "confirmation" : "not-found")
+        setInfoSlug(null)
+        return
+      }
+      setView(route.view)
+      setInfoSlug(route.infoSlug)
+      if (route.view !== "reader") window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
     }
     window.addEventListener("popstate", onPopState)
     return () => window.removeEventListener("popstate", onPopState)
-  }, [view])
+  }, [orderConfirmation])
+
+  function pushPath(path: string) {
+    if (window.location.pathname + window.location.search !== path) window.history.pushState({}, "", path)
+  }
+
+  function goHome() {
+    pushPath("/")
+    setInfoSlug(null)
+    setView("opening")
+    setMenuOpen(false)
+    setSearchOpen(false)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
+
+  function openInfo(slug: InfoSlug) {
+    pushPath(INFO_PAGES[slug].path)
+    setInfoSlug(slug)
+    setView("info")
+    setMenuOpen(false)
+    setSearchOpen(false)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
 
   function openJourney() {
+    pushPath("/journey")
     setView("journey")
     setMenuOpen(false)
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
   }
 
-  function openQuestions() {
+  function openQuestions(category = "الكل", focusId: string | null = null) {
+    pushPath("/questions")
+    setQuestionFilter((current) => ({ category, focusId, nonce: current.nonce + 1 }))
     setView("questions")
     setMenuOpen(false)
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
@@ -458,12 +576,18 @@ export default function App() {
     setSelection("")
   }
 
-  function navigateSearch() {
+  function navigateSearch(initialQuery?: string) {
+    const initial = typeof initialQuery === "string" ? initialQuery : ""
     setSearchOpen(true)
     setSearchLoading(true)
     setLoadError(false)
-    setSearchQuery("")
-    setSearchCommitted("")
+    setSearchQuery(initial)
+    setSearchCommitted(initial.trim())
+  }
+
+  function openQuestionFromSearch(id: string) {
+    setSearchOpen(false)
+    openQuestions("الكل", id)
   }
 
   return (
@@ -474,7 +598,11 @@ export default function App() {
           onJourney={openJourney}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
-          onQuestions={openQuestions}
+          onQuestions={() => openQuestions()}
+          onInfo={openInfo}
+          onOpenCategory={(category) => openQuestions(category)}
+          onOpenQuestion={(id) => openQuestions("الكل", id)}
+          onOpenChapter={openChapter}
         />
       )}
 
@@ -489,12 +617,13 @@ export default function App() {
           onOpenSection={openSection}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
-          onQuestions={openQuestions}
-          onHome={() => setView("opening")}
+          onQuestions={() => openQuestions()}
+          onHome={goHome}
           onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
           onOpenBookmark={openBookmark}
           onRemoveBookmark={(id) => setBookmarks((current) => current.filter((bookmark) => bookmark.id !== id))}
           onRetry={() => { setLoadError(false); setLoadAttempt((attempt) => attempt + 1) }}
+          onInfo={openInfo}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
         />
@@ -532,16 +661,17 @@ export default function App() {
           onLineHeight={setLineHeight}
           readingWidth={readingWidth}
           onReadingWidth={setReadingWidth}
-          onQuestions={openQuestions}
+          onQuestions={() => openQuestions()}
           onTheme={setTheme}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
-          onHome={() => setView("opening")}
+          onHome={goHome}
           onJourney={openJourney}
           onCaptureSelection={captureSelection}
           onSource={(page) => { setSourcePage(page); setSourceOpen(true) }}
           onRemoveHighlight={removeHighlight}
           onRetry={() => { setLoadError(false); setLoadAttempt((attempt) => attempt + 1) }}
+          onInfo={openInfo}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
           tocOpen={tocOpen}
@@ -551,13 +681,46 @@ export default function App() {
 
       {view === "questions" && (
         <QuestionLibrary
-          onHome={() => setView("opening")}
+          key={questionFilter.nonce}
+          initialCategory={questionFilter.category}
+          focusQuestionId={questionFilter.focusId}
+          onHome={goHome}
           onJourney={openJourney}
           onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
           onOpenChapter={openChapter}
           onOpenSection={openSection}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
+          onInfo={openInfo}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+        />
+      )}
+
+      {view === "info" && infoSlug && (
+        <InfoPage
+          slug={infoSlug}
+          onHome={goHome}
+          onJourney={openJourney}
+          onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
+          onQuestions={() => openQuestions()}
+          onSearch={navigateSearch}
+          onPurchase={openPurchase}
+          onInfo={openInfo}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+        />
+      )}
+
+      {view === "not-found" && (
+        <NotFoundPage
+          onHome={goHome}
+          onJourney={openJourney}
+          onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
+          onQuestions={() => openQuestions()}
+          onSearch={navigateSearch}
+          onPurchase={openPurchase}
+          onInfo={openInfo}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
         />
@@ -565,18 +728,22 @@ export default function App() {
 
       {view === "checkout" && <CheckoutPage onBack={closeCheckout} onCreated={orderCreated} />}
 
-      {view === "confirmation" && orderConfirmation && <OrderConfirmationPage order={orderConfirmation} onRead={() => openChapter(chapters[0])} onJourney={openJourney} />}
+      {view === "confirmation" && orderConfirmation && <OrderConfirmationPage order={orderConfirmation} onRead={() => { window.history.replaceState(null, "", "/"); openChapter(chapters[0]) }} onJourney={openJourney} />}
+
+      <KnowledgeAssistant onOpenChapter={openChapter} onOpenSection={openSection} onOpenHit={openSearchHit} />
 
       {searchOpen && (
         <SearchDialog
           query={searchQuery}
           committed={searchCommitted}
           results={searchResults}
+          questionResults={questionResults}
           loading={searchLoading}
           failed={loadError}
           onQuery={setSearchQuery}
           onClose={() => setSearchOpen(false)}
           onOpen={openSearchHit}
+          onOpenQuestion={openQuestionFromSearch}
           onRetry={() => { setLoadError(false); setSearchLoading(true); setLoadAttempt((attempt) => attempt + 1) }}
         />
       )}
@@ -602,73 +769,335 @@ export default function App() {
   )
 }
 
-function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions }: { onStart: () => void; onJourney: () => void; onSearch: () => void; onPurchase: () => void; onQuestions: () => void }) {
+function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo, onOpenCategory, onOpenQuestion, onOpenChapter }: {
+  onStart: () => void
+  onJourney: () => void
+  onSearch: (query?: string) => void
+  onPurchase: () => void
+  onQuestions: () => void
+  onInfo: (slug: InfoSlug) => void
+  onOpenCategory: (category: string) => void
+  onOpenQuestion: (id: string) => void
+  onOpenChapter: (chapter: Chapter) => void
+}) {
+  const [heroQuery, setHeroQuery] = useState("")
+  const featuredQuestions = ["why-anything", "suffering", "intrusive-vs-genuine"]
+    .map((id) => readerQuestions.find((item) => item.id === id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+  const introQuestion = readerQuestions.find((item) => item.category === INTRUSIVE_CATEGORY)
+  const topicCards: Array<{ label: string; detail: string; action: () => void }> = [
+    { label: "أصل الحياة والكون", detail: chapters[4].title, action: () => onOpenChapter(chapters[4]) },
+    { label: "الأخلاق والمعنى", detail: chapters[32].title, action: () => onOpenChapter(chapters[32]) },
+    { label: "القرآن والبيان", detail: chapters[60].title, action: () => onOpenChapter(chapters[60]) },
+    { label: "الأديان والمقارنة", detail: chapters[16].title, action: () => onOpenChapter(chapters[16]) },
+    { label: "الإنسان والغاية", detail: chapters[29].title, action: () => onOpenChapter(chapters[29]) },
+    { label: "الوساوس والطمأنينة", detail: introQuestion?.question ?? "الوساوس والأفكار المتكررة", action: () => onOpenQuestion(introQuestion?.id ?? "intrusive-vs-genuine") },
+  ]
+  const featuredKnowledge = [9, 16, 40, 67].map((number) => chapters[number - 1])
   return (
-    <main className="opening-screen" dir="rtl">
-      <div className="opening-sky" aria-hidden="true" />
-      <div className="opening-art" aria-hidden="true"><img src="/assets/photos/opening-forest-1600.webp" srcSet="/assets/photos/opening-forest-800.webp 800w, /assets/photos/opening-forest-1600.webp 1600w" sizes="100vw" alt="" fetchPriority="high" decoding="async" /></div>
-      <div className="opening-vignette" aria-hidden="true" />
-      <button className="opening-search" type="button" onClick={onSearch} aria-label="ابحث في الكتاب"><Search size={18} /><span>بحث في الكتاب</span></button>
-      <div className="opening-content">
-        <div className="title-rule"><span /></div>
-        <h1>بين العدم<br /><em>واليقين</em></h1>
-        <p className="opening-subtitle">رحلة عقل من العدم إلى اليقين</p>
-        <div className="opening-question">
-          <span className="question-line" />
-          <p aria-label="لماذا يوجد شيء بدل لا شيء؟">لماذا يوجد شيء<br />بدل لا شيء؟</p>
+    <>
+      <main className="opening-screen" dir="rtl">
+        <div className="opening-sky" aria-hidden="true" />
+        <div className="opening-art" aria-hidden="true"><img src="/assets/photos/opening-forest-1600.webp" srcSet="/assets/photos/opening-forest-800.webp 800w, /assets/photos/opening-forest-1600.webp 1600w" sizes="100vw" alt="" fetchPriority="high" decoding="async" /></div>
+        <div className="opening-vignette" aria-hidden="true" />
+        <button className="opening-search" type="button" onClick={() => onSearch()} aria-label="ابحث في الكتاب"><Search size={18} /><span>اسأل وابحث في المعرفة</span></button>
+        <div className="opening-content">
+          <div className="title-rule"><span /></div>
+          <h1>بين العدم<br /><em>واليقين</em></h1>
+          <p className="opening-subtitle">منصة للبحث عن الحقيقة والإجابة عن الأسئلة الصعبة</p>
+          <form className="hero-search" role="search" aria-label="ابحث في المنصة" onSubmit={(event) => { event.preventDefault(); onSearch(heroQuery) }}>
+            <Search size={17} aria-hidden="true" />
+            <input type="text" value={heroQuery} onChange={(event) => setHeroQuery(event.target.value)} placeholder="ابحث عن سؤال أو موضوع…" aria-label="ابحث في الأسئلة والمخطوط" maxLength={200} />
+            <button type="submit" aria-label="ابحث الآن"><ArrowLeft size={16} /></button>
+          </form>
+          <div className="opening-question">
+            <span className="question-line" />
+            <p aria-label="لماذا يوجد شيء بدل لا شيء؟">لماذا يوجد شيء<br />بدل لا شيء؟</p>
+          </div>
+          <button className="begin-button" type="button" aria-label="ابدأ الرحلة مجانًا" onClick={onStart}>
+            <span>ابدأ الرحلة مجانًا</span>
+            <ArrowLeft size={19} strokeWidth={1.5} />
+          </button>
+          <div className="opening-secondary-actions">
+            <a className="opening-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> تنزيل الكتاب كاملًا مجانًا</a>
+            <button className="opening-purchase" type="button" onClick={onPurchase}>اطلب النسخة الورقية <span>٩٩٩ ج.م</span></button>
+            <button className="opening-purchase" type="button" onClick={onQuestions}>اسأل وابحث</button>
+          </div>
+          <div className="opening-signature"><span>لؤي الدين</span><span className="signature-dot" /><span>الطبعة الأولى · ٢٠٢٧</span></div>
         </div>
-        <button className="begin-button" type="button" aria-label="ابدأ الرحلة مجانًا" onClick={onStart}>
-          <span>ابدأ الرحلة مجانًا</span>
-          <ArrowLeft size={19} strokeWidth={1.5} />
+        <button className="journey-peek" type="button" onClick={onJourney}>
+          <ArrowDown size={16} strokeWidth={1.4} />
+          <span>خريطة الرحلة</span>
         </button>
-        <div className="opening-secondary-actions">
-          <a className="opening-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> تنزيل الكتاب كاملًا مجانًا</a>
-          <button className="opening-purchase" type="button" onClick={onPurchase}>اطلب النسخة الورقية <span>٩٩٩ ج.م</span></button>
-          <button className="opening-purchase" type="button" onClick={onQuestions}>ماذا لو سألت؟</button>
+        <div className="opening-coordinate" aria-hidden="true">٠١ <span>—</span> ٠٨</div>
+      </main>
+
+      <section className="platform-discovery" dir="rtl" aria-labelledby="platform-discovery-title">
+        <div className="platform-discovery-copy">
+          <p className="section-kicker"><span className="kicker-rule" /> مساحة معرفة إسلامية</p>
+          <h2 id="platform-discovery-title">سؤال صعب يستحق<br /><em>إجابة واضحة.</em></h2>
+          <p>استكشف أسئلة العقيدة والشكوك والقرآن والأديان والأسئلة الصعبة والوساوس، بإجابات مرتبطة بمواضعها من الكتاب والملحق.</p>
+          <button type="button" onClick={onQuestions}>ماذا لو سألت؟ <ArrowLeft size={15} /></button>
         </div>
-        <div className="opening-signature"><span>لؤي الدين</span><span className="signature-dot" /><span>الطبعة الأولى · ٢٠٢٧</span></div>
+        <div className="platform-category-grid" aria-label="أبواب مكتبة الأسئلة">
+          {questionCategories.map((item) => {
+            const count = readerQuestions.filter((question) => question.category === item.name).length
+            return (
+              <button type="button" className="platform-category-card" key={item.name} onClick={() => onOpenCategory(item.name)}>
+                <span>
+                  <small>{count.toLocaleString("ar-EG")} أسئلة</small>
+                  <strong>{item.name}</strong>
+                  <p>{item.description}</p>
+                </span>
+                <ArrowLeft size={15} aria-hidden="true" />
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="home-section home-featured-questions" dir="rtl" aria-labelledby="featured-questions-title">
+        <div className="home-section-head">
+          <div>
+            <p className="section-kicker"><span className="kicker-rule" /> من مكتبة الأسئلة</p>
+            <h2 id="featured-questions-title">أسئلة يبدأ بها <em>الكثيرون.</em></h2>
+          </div>
+          <button type="button" onClick={onQuestions}>كل الأسئلة <ArrowLeft size={15} /></button>
+        </div>
+        <div className="home-question-grid">
+          {featuredQuestions.map((item) => (
+            <article className="home-question-card" key={item.id}>
+              <small>{item.category}</small>
+              <h3>{item.question}</h3>
+              <p>{item.answer.length > 180 ? `${item.answer.slice(0, 180).trim()}…` : item.answer}</p>
+              <button type="button" onClick={() => onOpenQuestion(item.id)}>{answerTypeLabel(item)} <ArrowLeft size={14} /></button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-section home-topics" dir="rtl" aria-labelledby="home-topics-title">
+        <div className="home-section-head">
+          <div>
+            <p className="section-kicker"><span className="kicker-rule" /> أبواب المعرفة</p>
+            <h2 id="home-topics-title">استكشف بحسب <em>الموضوع.</em></h2>
+          </div>
+          <button type="button" onClick={onJourney}>افتح الرحلة <ArrowLeft size={15} /></button>
+        </div>
+        <div className="home-topic-grid">
+          {topicCards.map((topic) => (
+            <button type="button" className="home-topic-card" key={topic.label} onClick={topic.action}>
+              <span><strong>{topic.label}</strong><small>{topic.detail}</small></span>
+              <ArrowLeft size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-section home-knowledge" dir="rtl" aria-labelledby="home-knowledge-title">
+        <div className="home-section-head">
+          <div>
+            <p className="section-kicker"><span className="kicker-rule" /> من قلب الكتاب</p>
+            <h2 id="home-knowledge-title">فصول تُفتح بها <em>الأسئلة.</em></h2>
+          </div>
+          <button type="button" onClick={onStart}>ابدأ القراءة <ArrowLeft size={15} /></button>
+        </div>
+        <div className="home-knowledge-grid">
+          {featuredKnowledge.map((item) => (
+            <button type="button" className="home-knowledge-card" key={item.id} onClick={() => onOpenChapter(item)}>
+              <span className="knowledge-number">{formatNumber(item.number)}</span>
+              <span className="knowledge-copy"><small>الفصل · ص {item.startPage}</small><strong>{item.title}</strong>{item.subject && <span>{item.subject}</span>}</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div dir="rtl">
+        <PurchaseSection onPurchase={onPurchase} onRead={onStart} />
       </div>
-      <button className="journey-peek" type="button" onClick={onJourney}>
-        <ArrowDown size={16} strokeWidth={1.4} />
-        <span>خريطة الرحلة</span>
-      </button>
-      <div className="opening-coordinate" aria-hidden="true">٠١ <span>—</span> ٠٨</div>
-    </main>
+
+      <section className="home-return-cta" dir="rtl" aria-labelledby="home-return-title">
+        <div>
+          <p className="section-kicker"><span className="kicker-rule" /> عودة إلى البحث</p>
+          <h2 id="home-return-title">هل بقي سؤال لم تجد <em>طريقه؟</em></h2>
+          <p>ابحث في الأسئلة المنشورة وفي نص المخطوط، أو اسأل مساعد المصادر عن موضع مرتبط بسؤالك.</p>
+        </div>
+        <div className="home-return-actions">
+          <button type="button" className="primary" onClick={() => onSearch()}>ابحث في المصادر <Search size={15} /></button>
+          <button type="button" onClick={onQuestions}>تصفح كل الأسئلة <ArrowLeft size={15} /></button>
+        </div>
+      </section>
+
+      <PlatformFooter onHome={goHomeSmooth} onJourney={onJourney} onRead={onStart} onQuestions={onQuestions} onSearch={() => onSearch()} onInfo={onInfo} />
+    </>
   )
 }
 
-function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onMenu, menuOpen = false }: {
-  active: "journey" | "reader" | "questions"; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void; menuOpen?: boolean
+function goHomeSmooth() {
+  window.scrollTo({ top: 0, behavior: "smooth" })
+}
+
+function PlatformFooter({ onHome, onJourney, onRead, onQuestions, onSearch, onInfo }: {
+  onHome: () => void
+  onJourney: () => void
+  onRead: () => void
+  onQuestions: () => void
+  onSearch: () => void
+  onInfo: (slug: InfoSlug) => void
+}) {
+  return <footer className="platform-footer" dir="rtl">
+    <div className="platform-footer-brand">
+      <strong>بين العدم واليقين</strong>
+      <p>منصة معرفية تقدم إجابات واضحة عن الأسئلة الوجودية والعقدية والفكرية، من منظور إسلامي قائم على المعرفة والدليل، وتُحيل ما لا يثبت إلى موضعه.</p>
+      <small className="platform-footer-disclaimer">المحتوى للتعلم والبحث، وليس فتوى شخصية ولا استشارة طبية أو نفسية.</small>
+    </div>
+    <div className="platform-footer-links">
+      <div><b>استكشف</b>
+        <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
+        <a href="/questions" onClick={(event) => handleRouteClick(event, onQuestions)}>اسأل وابحث</a>
+        <a href="/journey" onClick={(event) => handleRouteClick(event, onJourney)}>الرحلة</a>
+        <button type="button" onClick={onRead}>الكتاب</button>
+      </div>
+      <div><b>المحتوى</b>
+        <button type="button" onClick={onSearch}>البحث في المصادر</button>
+        <a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf">تنزيل الكتاب</a>
+        <a href="/methodology" onClick={(event) => handleRouteClick(event, () => onInfo("methodology"))}>المصادر والمنهجية</a>
+        <a href="/content-policy" onClick={(event) => handleRouteClick(event, () => onInfo("content-policy"))}>سياسة المحتوى</a>
+      </div>
+      <div><b>عن المنصة</b>
+        <a href="/about" onClick={(event) => handleRouteClick(event, () => onInfo("about"))}>عن المنصة</a>
+        <a href="/mission" onClick={(event) => handleRouteClick(event, () => onInfo("mission"))}>رسالتنا</a>
+        <a href="/contact" onClick={(event) => handleRouteClick(event, () => onInfo("contact"))}>تواصل معنا</a>
+      </div>
+      <div><b>الدعم والقانون</b>
+        <a href="/privacy" onClick={(event) => handleRouteClick(event, () => onInfo("privacy"))}>سياسة الخصوصية</a>
+        <a href="/terms" onClick={(event) => handleRouteClick(event, () => onInfo("terms"))}>شروط الاستخدام</a>
+        <a href="/copyright" onClick={(event) => handleRouteClick(event, () => onInfo("copyright"))}>حقوق النشر</a>
+      </div>
+    </div>
+    <div className="platform-footer-bottom"><span>© ٢٠٢٧ بين العدم واليقين</span><span>لؤي الدين · جميع الحقوق محفوظة</span></div>
+  </footer>
+}
+
+function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onMenu, onInfo, menuOpen = false }: {
+  active?: "journey" | "reader" | "questions" | "about"; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void; onInfo: (slug: InfoSlug) => void; menuOpen?: boolean
 }) {
   return (
     <header className="site-nav" dir="rtl">
-      <button className="wordmark" type="button" onClick={onHome} aria-label="العودة إلى البداية">
-        <span className="wordmark-glyph">ب</span>
+      <button className="wordmark" type="button" onClick={onHome} aria-label="بين العدم واليقين — العودة إلى الرئيسية">
         <span>بين العدم واليقين</span>
       </button>
       <nav className="desktop-nav" aria-label="التنقل الرئيسي">
+        <button type="button" className={active === "questions" ? "active" : ""} onClick={onQuestions}>اسأل وابحث</button>
         <button type="button" className={active === "journey" ? "active" : ""} onClick={onJourney}>الرحلة</button>
-        <button type="button" className={active === "reader" ? "active" : ""} onClick={onRead}>اقرأ الكتاب</button>
-        <button type="button" className={active === "questions" ? "active" : ""} onClick={onQuestions}>ماذا لو سألت؟</button>
+        <button type="button" className={active === "reader" ? "active" : ""} onClick={onRead}>الكتاب</button>
+        <button type="button" className={active === "about" ? "active" : ""} onClick={() => onInfo("about")}>عن المنصة</button>
       </nav>
       <div className="nav-actions">
         <button type="button" className="purchase-nav-action" onClick={onPurchase}>النسخة الورقية <span>٩٩٩ ج.م</span></button>
-        <button type="button" className="nav-search" onClick={onSearch}><Search size={16} /><span>ابحث في الكتاب</span><kbd>⌘ K</kbd></button>
+        <button type="button" className="nav-search" onClick={() => onSearch()}><Search size={16} /><span>ابحث في الكتاب</span><kbd>⌘ K</kbd></button>
         <button type="button" className="mobile-menu-trigger" onClick={onMenu} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"} aria-expanded={menuOpen} aria-controls="mobile-navigation"><Command size={19} /></button>
       </div>
     </header>
   )
 }
 
-function Journey({ document, loadError, completed, bookmarks, progress, onOpen, onOpenSection, onSearch, onPurchase, onQuestions, onHome, onRead, onOpenBookmark, onRemoveBookmark, onRetry, menuOpen, setMenuOpen }: {
+function InfoPage({ slug, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo, menuOpen, setMenuOpen }: {
+  slug: InfoSlug
+  onHome: () => void
+  onJourney: () => void
+  onRead: () => void
+  onQuestions: () => void
+  onSearch: () => void
+  onPurchase: () => void
+  onInfo: (slug: InfoSlug) => void
+  menuOpen: boolean
+  setMenuOpen: (value: boolean) => void
+}) {
+  const page = INFO_PAGES[slug]
+  return (
+    <main className="info-page" dir="rtl">
+      <SiteNav active="about" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      <div className="info-shell">
+        <nav className="breadcrumbs" aria-label="مسار التنقل">
+          <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{page.title}</span>
+        </nav>
+        <header className="info-hero">
+          <p className="section-kicker"><span className="kicker-rule" /> {page.kicker}</p>
+          <h1>{page.title}</h1>
+          <p className="info-intro">{page.intro}</p>
+        </header>
+        <div className="info-content">
+          {page.sections.map((section) => (
+            <section key={section.heading}>
+              <h2>{section.heading}</h2>
+              {section.paragraphs?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+              {section.bullets && <ul>{section.bullets.map((item) => <li key={item}>{item}</li>)}</ul>}
+            </section>
+          ))}
+          {slug === "contact" && (
+            <a className="info-whatsapp" href={supportWhatsAppUrl} target="_blank" rel="noreferrer">
+              <MessageCircle size={17} /> راسل الدعم عبر واتساب <span dir="ltr">{supportWhatsApp}</span>
+            </a>
+          )}
+        </div>
+        <nav className="info-related" aria-label="صفحات معلومات ذات صلة">
+          <span>صفحات ذات صلة</span>
+          {INFO_PAGES_LIST.filter((item) => item.slug !== slug).slice(0, 5).map((item) => (
+            <a key={item.slug} href={item.path} onClick={(event) => handleRouteClick(event, () => onInfo(item.slug))}>{item.title}</a>
+          ))}
+        </nav>
+      </div>
+      <PlatformFooter onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onInfo={onInfo} />
+    </main>
+  )
+}
+
+function NotFoundPage({ onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo, menuOpen, setMenuOpen }: {
+  onHome: () => void
+  onJourney: () => void
+  onRead: () => void
+  onQuestions: () => void
+  onSearch: () => void
+  onPurchase: () => void
+  onInfo: (slug: InfoSlug) => void
+  menuOpen: boolean
+  setMenuOpen: (value: boolean) => void
+}) {
+  return (
+    <main className="not-found-page" dir="rtl">
+      <SiteNav onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      <section className="not-found-shell">
+        <p className="section-kicker"><span className="kicker-rule" /> خطأ ٤٠٤</p>
+        <h1>هذه الصفحة ليست<br /><em>على الخريطة.</em></h1>
+        <p>الرابط الذي فتحته غير موجود أو تغيّر موضعه. يمكنك العودة إلى الرئيسية، أو البحث في مكتبة الأسئلة والمخطوط، أو استكشاف رحلة الكتاب.</p>
+        <div className="not-found-actions">
+          <a className="primary" href="/" onClick={(event) => handleRouteClick(event, onHome)}>العودة إلى الرئيسية <ArrowLeft size={15} /></a>
+          <button type="button" onClick={onQuestions}>اسأل وابحث</button>
+          <button type="button" onClick={() => onSearch()}>ابحث في المصادر</button>
+          <button type="button" onClick={onJourney}>خريطة الرحلة</button>
+        </div>
+        <p className="not-found-path">المسار المطلوب: <code dir="ltr">{window.location.pathname}</code></p>
+      </section>
+      <PlatformFooter onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onInfo={onInfo} />
+    </main>
+  )
+}
+
+function Journey({ document, loadError, completed, bookmarks, progress, onOpen, onOpenSection, onSearch, onPurchase, onQuestions, onHome, onRead, onOpenBookmark, onRemoveBookmark, onRetry, onInfo, menuOpen, setMenuOpen }: {
   document: ManuscriptDocument | null; loadError: boolean; completed: string[]; bookmarks: ReadingBookmark[]; progress: ProgressState | null
-  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onSearch: () => void; onPurchase: () => void; onQuestions: () => void; onHome: () => void; onRead: () => void; onOpenBookmark: (bookmark: ReadingBookmark) => void; onRemoveBookmark: (id: string) => void; onRetry: () => void; menuOpen: boolean; setMenuOpen: (value: boolean) => void
+  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onSearch: () => void; onPurchase: () => void; onQuestions: () => void; onHome: () => void; onRead: () => void; onOpenBookmark: (bookmark: ReadingBookmark) => void; onRemoveBookmark: (id: string) => void; onRetry: () => void; onInfo: (slug: InfoSlug) => void; menuOpen: boolean; setMenuOpen: (value: boolean) => void
 }) {
   const resume = progress ? chapters.find((chapter) => chapter.id === progress.chapterId) : undefined
   return (
     <main className="journey-page" dir="rtl">
-      <SiteNav active="journey" onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={() => setMenuOpen(false)} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} />}
+      <SiteNav active="journey" onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={() => setMenuOpen(false)} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       <section className="journey-heading">
         <div className="journey-heading-copy">
           <p className="section-kicker"><span className="kicker-rule" /> فهرس الطريق</p>
@@ -742,6 +1171,7 @@ function Journey({ document, loadError, completed, bookmarks, progress, onOpen, 
         <span>بين العدم واليقين</span><span>لؤي الدين · ٢٠٢٧</span>
         <button type="button" onClick={onRead}>ابدأ القراءة <ArrowLeft size={15} /></button>
       </footer>
+      <PlatformFooter onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onInfo={onInfo} />
     </main>
   )
 }
@@ -797,7 +1227,7 @@ function StageRow({ stage, index, chaptersInStage, completedCount, excerpt, open
   )
 }
 
-function PurchaseSection({ onPurchase }: { onPurchase: () => void }) {
+function PurchaseSection({ onPurchase, onRead }: { onPurchase: () => void; onRead?: () => void }) {
   return (
     <section className="purchase-section" id="purchase" aria-labelledby="purchase-title">
       <div className="purchase-cover-wrap"><img src="/assets/photos/open-book-1600.webp" srcSet="/assets/photos/open-book-800.webp 800w, /assets/photos/open-book-1600.webp 1600w" sizes="(max-width: 780px) 84vw, 370px" alt="كتاب مفتوح في إضاءة هادئة" loading="lazy" decoding="async" /><span>القراءة على الورق</span></div>
@@ -808,20 +1238,23 @@ function PurchaseSection({ onPurchase }: { onPurchase: () => void }) {
         <p className="purchase-description">من سؤال الوجود الأول، إلى العلم والعقل، ثم سؤال الخالق والرسالة، فالإسلام والقرآن. اقرأ الكتاب كاملًا أو نزّل ملفه الأصلي مجانًا؛ وإن رغبت في نسخة مطبوعة، تصلك إلى عنوانك مقابل ٩٩٩ جنيهًا مصريًا.</p>
         <div className="purchase-author"><span>المؤلف</span><strong>لؤي الدين</strong><span className="purchase-dot" /><span>القراءة وملف PDF مجانًا</span></div>
         <div className="purchase-offer"><div><span>النسخة الورقية</span><strong>٩٩٩ <small>جنيه مصري</small></strong></div><button type="button" onClick={onPurchase}>اطلب نسختك الورقية <ArrowLeft size={17} /></button></div>
-        <a className="purchase-free-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> تنزيل النسخة الرقمية مجانًا</a>
+        <div className="purchase-free-actions">
+          <a className="purchase-free-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> تنزيل النسخة الرقمية مجانًا</a>
+          {onRead && <button type="button" className="purchase-read-free" onClick={onRead}>اقرأ الكتاب على الموقع <ArrowLeft size={15} /></button>}
+        </div>
       </div>
       <span className="purchase-orbit" aria-hidden="true" />
     </section>
   )
 }
 
-function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, searchMatch, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, readingMode, onReadingMode, lineHeight, onLineHeight, readingWidth, onReadingWidth, onQuestions, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, menuOpen, setMenuOpen, tocOpen, setTocOpen }: {
+function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, searchMatch, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, readingMode, onReadingMode, lineHeight, onLineHeight, readingWidth, onReadingWidth, onQuestions, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, onInfo, menuOpen, setMenuOpen, tocOpen, setTocOpen }: {
   chapter: Chapter; activeSection: BookSection | null; articleRef: React.RefObject<HTMLElement | null>; stage: Stage; blocks: ReadingBlock[]; wordCount: number; previousChapter?: Chapter; nextChapter?: Chapter; chapters: Chapter[]
   bookmarks: ReadingBookmark[]; highlights: string[]; searchMatch: string; fontSize: number; theme: Theme; progress: number; history: string[]; document: ManuscriptDocument | null; loadingError: boolean
   pageIndex: number; onPageChange: (index: number) => void
   onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onBookmark: () => void; onFontChange: (delta: number) => void; readingMode: "page" | "continuous"; onReadingMode: (mode: "page" | "continuous") => void; lineHeight: number; onLineHeight: (value: number) => void; readingWidth: "comfortable" | "wide"; onReadingWidth: (value: "comfortable" | "wide") => void; onQuestions: () => void; onTheme: (theme: Theme) => void
   onSearch: () => void; onPurchase: () => void; onHome: () => void; onJourney: () => void; onCaptureSelection: () => void; onSource: (page: number) => void
-  onRemoveHighlight: (value: string) => void; onRetry: () => void
+  onRemoveHighlight: (value: string) => void; onRetry: () => void; onInfo: (slug: InfoSlug) => void
   menuOpen: boolean; setMenuOpen: (value: boolean) => void; tocOpen: boolean; setTocOpen: (value: boolean) => void
 }) {
   const historyChapters = history.map((id) => allChapters.find((item) => item.id === id)).filter((item): item is Chapter => Boolean(item)).slice(0, 4)
@@ -921,8 +1354,8 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   }
   return (
     <main className="reader-shell" data-theme={theme} dir="rtl">
-      <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} />}
+      <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
       <div className="reader-progress-track" aria-label={`تقدم الفصل ${Math.round(progress * 100)} بالمئة`}><span style={{ width: `${progress * 100}%` }} /></div>
       <div className={`reader-layout ${tocOpen ? "toc-is-open" : ""}`}>
         <aside className="reader-sidebar" aria-label="فهرس الفصول">
@@ -990,7 +1423,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
 
           {readingMode === "page" && <div className="page-navigation" aria-label="تنقل صفحات الكتاب">
             <button type="button" aria-label="الصفحة السابقة" disabled={currentIndex === 0} onClick={() => goToPage(currentIndex - 1, "previous")}><ArrowRight size={17} /><span>السابقة</span></button>
-            <div className="page-navigation-index"><strong>ص {currentPage} من ٤٥٨</strong><small>صفحة {currentIndex + 1} من {pageCount} في هذا الموضع</small></div>
+            <div className="page-navigation-index"><strong>ص {currentPage} من ٤٦٣</strong><small>صفحة {currentIndex + 1} من {pageCount} في هذا الموضع</small></div>
             <button type="button" aria-label="الصفحة التالية" disabled={currentIndex === pageCount - 1} onClick={() => goToPage(currentIndex + 1, "next")}><span>التالية</span><ArrowLeft size={17} /></button>
           </div>}
 
@@ -1022,7 +1455,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
 
              {readingMode === "page" && <div className="page-navigation page-navigation-bottom" aria-label="تنقل صفحات الكتاب">
               <button type="button" aria-label="الصفحة السابقة" disabled={currentIndex === 0} onClick={() => goToPage(currentIndex - 1, "previous")}><ArrowRight size={17} /><span>الصفحة السابقة</span></button>
-              <div className="page-navigation-index"><strong>ص {currentPage} من ٤٥٨</strong><small>{formatNumber(currentIndex + 1)} / {formatNumber(pageCount)}</small></div>
+              <div className="page-navigation-index"><strong>ص {currentPage} من ٤٦٣</strong><small>{formatNumber(currentIndex + 1)} / {formatNumber(pageCount)}</small></div>
               <button type="button" aria-label="الصفحة التالية" disabled={currentIndex === pageCount - 1} onClick={() => goToPage(currentIndex + 1, "next")}><span>الصفحة التالية</span><ArrowLeft size={17} /></button>
              </div>}
 
@@ -1081,9 +1514,9 @@ function highlight(text: string, values: string[], onRemove: (value: string) => 
   return segments.length ? segments : text
 }
 
-function SearchDialog({ query, committed, results, loading, failed, onQuery, onClose, onOpen, onRetry }: {
-  query: string; committed: string; results: SearchHit[]; loading: boolean; failed: boolean
-  onQuery: (value: string) => void; onClose: () => void; onOpen: (hit: SearchHit) => void; onRetry: () => void
+function SearchDialog({ query, committed, results, questionResults, loading, failed, onQuery, onClose, onOpen, onOpenQuestion, onRetry }: {
+  query: string; committed: string; results: SearchHit[]; questionResults: typeof readerQuestions; loading: boolean; failed: boolean
+  onQuery: (value: string) => void; onClose: () => void; onOpen: (hit: SearchHit) => void; onOpenQuestion: (id: string) => void; onRetry: () => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const closeRef = useRef(onClose)
@@ -1105,24 +1538,42 @@ function SearchDialog({ query, committed, results, loading, failed, onQuery, onC
     if (event.shiftKey && documentRoot().activeElement === first) { event.preventDefault(); last.focus() }
     else if (!event.shiftKey && documentRoot().activeElement === last) { event.preventDefault(); first.focus() }
   }
+  const hasResults = questionResults.length > 0 || results.length > 0
   return (
     <div className="search-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section className="search-dialog" role="dialog" aria-modal="true" aria-labelledby="search-title" dir="rtl" onKeyDown={trapTab}>
-        <div className="search-dialog-head"><div><span className="search-sigil"><Search size={16} /></span><h2 id="search-title">ابحث في الكتاب</h2></div><button type="button" onClick={onClose} aria-label="إغلاق البحث"><X size={18} /></button></div>
-        <label className="search-input-wrap"><Search size={19} /><input ref={inputRef} type="search" dir="rtl" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="اكتب كلمة أو عبارة من المخطوط" /><kbd>ESC</kbd></label>
+        <div className="search-dialog-head"><div><span className="search-sigil"><Search size={16} /></span><h2 id="search-title">ابحث في الكتاب والأسئلة</h2></div><button type="button" onClick={onClose} aria-label="إغلاق البحث"><X size={18} /></button></div>
+        <label className="search-input-wrap"><Search size={19} /><input ref={inputRef} type="search" dir="rtl" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="اكتب سؤالًا أو كلمة أو عبارة من المخطوط" /><kbd>ESC</kbd></label>
         <div className="search-results" aria-live="polite">
-          {!query.trim() && <div className="search-empty"><span className="search-empty-rule" /><p>ابحث في فصول الكتاب السبعين.</p><small>تظهر النتائج مع موضعها في المرحلة والفصل.</small></div>}
+          {!query.trim() && <div className="search-empty"><span className="search-empty-rule" /><p>ابحث في مكتبة الأسئلة وفي فصول الكتاب السبعين.</p><small>تظهر الإجابات المنشورة ومواضعها في المرحلة والفصل.</small></div>}
           {query.trim().length > 0 && query.trim().length < 2 && <p className="search-hint">اكتب حرفين على الأقل.</p>}
           {loading && query.trim().length > 1 && <p className="search-hint">يُحمّل فهرس المخطوط…</p>}
           {failed && <p className="content-error">تعذّر تحميل نص البحث. <button type="button" onClick={onRetry}>أعد المحاولة</button></p>}
-          {!loading && committed.length > 1 && results.length === 0 && !failed && <div className="search-empty"><span className="search-empty-rule" /><p>لم تظهر نتائج لهذه العبارة.</p><small>جرّب كلمة أخرى من نص المخطوط.</small></div>}
-          {!loading && results.map((hit, index) => (
-              <button type="button" className="search-result" key={`${hit.chapter?.id ?? hit.section?.id}-${hit.page}`} onClick={() => onOpen(hit)}>
-              <span className="result-index">{formatNumber(index + 1)}</span><span className="result-body"><span className="result-meta">{hit.chapter ? `المرحلة ${formatNumber(hit.chapter.stageId)} · الفصل ${formatNumber(hit.chapter.number)}` : `المخطوط · صفحة ${hit.page}`}</span><strong>{hit.title}</strong><span className="result-excerpt">{hit.excerpt}</span></span><ArrowLeft size={16} />
-            </button>
-          ))}
+          {committed.length > 1 && questionResults.length > 0 && (
+            <>
+              <div className="search-group-label">من مكتبة الأسئلة المنشورة</div>
+              {questionResults.map((item) => (
+                <button type="button" className="search-question-result" key={item.id} onClick={() => onOpenQuestion(item.id)}>
+                  <span className="result-index">{formatNumber(readerQuestions.indexOf(item) + 1)}</span>
+                  <span className="result-body"><span className="result-meta">{item.category} · {answerTypeLabel(item)}</span><strong>{item.question}</strong><span className="result-excerpt">{item.answer}</span></span>
+                  <ArrowLeft size={16} />
+                </button>
+              ))}
+            </>
+          )}
+          {!loading && committed.length > 1 && results.length > 0 && (
+            <>
+              <div className="search-group-label">من فصول الكتاب والمخطوط</div>
+              {results.map((hit, index) => (
+                <button type="button" className="search-result" key={`${hit.chapter?.id ?? hit.section?.id}-${hit.page}`} onClick={() => onOpen(hit)}>
+                  <span className="result-index">{formatNumber(index + 1)}</span><span className="result-body"><span className="result-meta">{hit.chapter ? `المرحلة ${formatNumber(hit.chapter.stageId)} · الفصل ${formatNumber(hit.chapter.number)}` : `المخطوط · صفحة ${hit.page}`}</span><strong>{hit.title}</strong><span className="result-excerpt">{hit.excerpt}</span></span><ArrowLeft size={16} />
+                </button>
+              ))}
+            </>
+          )}
+          {!loading && committed.length > 1 && !hasResults && !failed && <div className="search-empty"><span className="search-empty-rule" /><p>لم تظهر نتائج لهذه العبارة.</p><small>جرّب كلمة أخرى أو صياغة أقصر.</small></div>}
         </div>
-        <div className="search-dialog-footer"><span>البحث داخل نص المخطوط</span><span><kbd>ESC</kbd> إغلاق</span></div>
+        <div className="search-dialog-footer"><span>البحث في الأسئلة المنشورة ونص المخطوط</span><span><kbd>ESC</kbd> إغلاق</span></div>
       </section>
     </div>
   )
@@ -1381,7 +1832,7 @@ function OrderConfirmationPage({ order, onRead, onJourney }: { order: OrderConfi
   )
 }
 
-function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSection, onSearch, onPurchase, menuOpen, setMenuOpen }: {
+function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSection, onSearch, onPurchase, onInfo, menuOpen, setMenuOpen, initialCategory = "الكل", focusQuestionId = null }: {
   onHome: () => void
   onJourney: () => void
   onRead: () => void
@@ -1389,57 +1840,111 @@ function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSecti
   onOpenSection: (section: BookSection) => void
   onSearch: () => void
   onPurchase: () => void
+  onInfo: (slug: InfoSlug) => void
   menuOpen: boolean
   setMenuOpen: (value: boolean) => void
+  initialCategory?: string
+  focusQuestionId?: string | null
 }) {
+  const validCategories = ["الكل", ...questionCategories.map((item) => item.name)]
   const [query, setQuery] = useState("")
-  const [category, setCategory] = useState("الكل")
-  const [openId, setOpenId] = useState<string | null>(null)
-  const categories = ["الكل", ...Array.from(new Set(readerQuestions.map((item) => item.category)))]
-  const filtered = readerQuestions.filter((item) => {
-    const matchesCategory = category === "الكل" || item.category === category
-    const haystack = `${item.question} ${item.answer} ${item.category}`.toLocaleLowerCase("ar")
-    return matchesCategory && (!query.trim() || haystack.includes(query.trim().toLocaleLowerCase("ar")))
-  })
+  const [category, setCategory] = useState(() => validCategories.includes(initialCategory) ? initialCategory : "الكل")
+  const [openId, setOpenId] = useState<string | null>(focusQuestionId)
+  const focusedRef = useRef<HTMLElement | null>(null)
+  const searched = query.trim().length > 1 ? searchQuestions(query) : readerQuestions
+  const filtered = searched.filter((item) => category === "الكل" || item.category === category)
+  useEffect(() => {
+    if (!focusQuestionId) return
+    setOpenId(focusQuestionId)
+    const timer = window.setTimeout(() => focusedRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 80)
+    return () => window.clearTimeout(timer)
+  }, [focusQuestionId])
+  const categoryCount = (name: string) => readerQuestions.filter((item) => item.category === name).length
   return (
     <main className="questions-page" dir="rtl">
-      <SiteNav active="questions" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={onJourney} onRead={onRead} onQuestions={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} />}
-      <section className="questions-hero">
-        <p className="section-kicker"><span className="kicker-rule" /> رفيق الرحلة</p>
-        <h1>ماذا لو <em>سألت؟</em></h1>
-        <p>أسئلة تبحث عن اليقين — مساحة مرافقة للكتاب، تُعيد ترتيب الأسئلة التي قد تخطر للقارئ وتربط كل إجابة بموضعها في الرحلة.</p>
-        <button type="button" onClick={onRead}>عد إلى القراءة <ArrowLeft size={15} /></button>
-      </section>
-      <section className="questions-library" aria-label="مكتبة الأسئلة">
-        <div className="questions-tools">
-          <label><Search size={16} /><span className="sr-only">ابحث في الأسئلة</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأسئلة…" /></label>
-          <div className="question-categories" aria-label="تصنيف الأسئلة">
-            {categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}
+      <SiteNav active="questions" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      <div className="questions-shell">
+        <nav className="breadcrumbs" aria-label="مسار التنقل">
+          <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">اسأل وابحث</span>
+        </nav>
+        <section className="questions-hero">
+          <p className="section-kicker"><span className="kicker-rule" /> رفيق الرحلة</p>
+          <h1>ماذا لو <em>سألت؟</em></h1>
+          <p>أسئلة تبحث عن اليقين — مساحة مرافقة للكتاب، تُعيد ترتيب الأسئلة التي قد تخطر للقارئ وتربط كل إجابة بموضعها في الرحلة. الإجابات المنشورة خلاصات تحيل إلى الفصول والملحق، ولا تُنشئ نصوصًا دينية جديدة.</p>
+          <div className="questions-hero-actions">
+            <button type="button" onClick={onRead}>عد إلى القراءة <ArrowLeft size={15} /></button>
+            <button type="button" onClick={() => onSearch()}>ابحث في المصادر <Search size={15} /></button>
           </div>
-        </div>
-        <div className="questions-list">
-          {filtered.map((item) => {
-            const open = openId === item.id
-            return (
-              <article className={`question-card ${open ? "open" : ""}`} key={item.id}>
-                <button type="button" className="question-trigger" aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
-                  <span className="question-number">{formatNumber(readerQuestions.indexOf(item) + 1)}</span>
-                  <span><small>{item.category}</small><strong>{item.question}</strong></span>
-                  <ChevronDown size={17} />
-                </button>
-                {open && <div className="question-answer"><p>{item.answer}</p><div className="question-links">{questionChapters(item).map((chapter) => <button type="button" key={chapter.id} onClick={() => onOpenChapter(chapter)}>اقرأ: {chapter.title} <ArrowLeft size={13} /></button>)}{questionSections(item).map((section) => <button type="button" key={section.id} onClick={() => onOpenSection(section)}>افتح الملحق: {section.title} <ArrowLeft size={13} /></button>)}</div></div>}
-              </article>
-            )
-          })}
-          {!filtered.length && <p className="search-hint">لم تظهر أسئلة بهذه العبارة.</p>}
-        </div>
-      </section>
+        </section>
+        <section className="questions-library" aria-label="مكتبة الأسئلة">
+          <div className="questions-tools">
+            <label><Search size={16} /><span className="sr-only">ابحث في الأسئلة</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأسئلة…" maxLength={200} /></label>
+            <div className="question-categories" aria-label="تصنيف الأسئلة">
+              {validCategories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}{item !== "الكل" && <small>{formatNumber(categoryCount(item))}</small>}</button>)}
+            </div>
+          </div>
+          {category !== "الكل" && (
+            <p className="questions-category-note">{questionCategories.find((item) => item.name === category)?.description}</p>
+          )}
+          <div className="questions-list">
+            {filtered.map((item) => {
+              const open = openId === item.id
+              return (
+                <article className={`question-card ${open ? "open" : ""}`} key={item.id} ref={open && item.id === focusQuestionId ? focusedRef : undefined}>
+                  <button type="button" className="question-trigger" aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
+                    <span className="question-number">{formatNumber(readerQuestions.indexOf(item) + 1)}</span>
+                    <span><small>{item.category} · {answerTypeLabel(item)}</small><strong>{item.question}</strong></span>
+                    <ChevronDown size={17} />
+                  </button>
+                  {open && (
+                    <div className="question-answer">
+                      <p>{item.answer}</p>
+                      {item.evidenceNote && <p className="question-evidence">{item.evidenceNote}</p>}
+                      {item.details && item.details.length > 0 && (
+                        <div className="question-details">
+                          {item.details.map((detail) => (
+                            <div key={detail.heading}>
+                              <h3>{detail.heading}</h3>
+                              <p>{detail.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <p className="question-type-note">نوع الإجابة: {answerTypeLabel(item)}. هذه خلاصة تحيل إلى المصدر ولا تغني عن قراءته كاملًا.</p>
+                      <div className="question-links">
+                        {questionChapters(item).map((chapter) => <button type="button" key={chapter.id} onClick={() => onOpenChapter(chapter)}>اقرأ: {chapter.title} <ArrowLeft size={13} /></button>)}
+                        {questionSections(item).map((section) => <button type="button" key={section.id} onClick={() => onOpenSection(section)}>افتح الملحق: {section.title} <ArrowLeft size={13} /></button>)}
+                      </div>
+                      {relatedQuestions(item, 3).length > 0 && (
+                        <div className="question-related">
+                          <strong>أسئلة ذات صلة</strong>
+                          <div>
+                            {relatedQuestions(item, 3).map((related) => (
+                              <button type="button" key={related.id} onClick={() => setOpenId(related.id)}>{related.question}</button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+            {!filtered.length && <p className="search-hint">لم تظهر أسئلة بهذه العبارة. جرّب كلمة أخرى أو تصفّح كل التصنيفات.</p>}
+          </div>
+        </section>
+      </div>
+      <PlatformFooter onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onInfo={onInfo} />
     </main>
   )
 }
 
-function MobileMenu({ onClose, onJourney, onRead, onQuestions, onSearch, onPurchase }: { onClose: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void }) {
+function MobileMenu({ onClose, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo }: {
+  onClose: () => void; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onInfo: (slug: InfoSlug) => void
+}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1469,10 +1974,26 @@ function MobileMenu({ onClose, onJourney, onRead, onQuestions, onSearch, onPurch
       window.removeEventListener("keydown", onKey)
       window.setTimeout(() => document.querySelector<HTMLElement>(".mobile-menu-trigger")?.focus(), 0)
     }
-  }, [])
+  }, [onClose])
+  const go = (action: () => void) => () => { onClose(); action() }
   return <>
     <button type="button" className="mobile-menu-backdrop" aria-label="إغلاق القائمة" onClick={onClose} />
-    <div ref={panelRef} id="mobile-navigation" className="mobile-menu-panel" dir="rtl" role="dialog" aria-modal="true" aria-label="قائمة التنقل"><button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={18} /></button><button type="button" onClick={onJourney}>الرحلة</button><button type="button" onClick={onRead}>اقرأ الكتاب مجانًا</button><button type="button" onClick={onQuestions}>ماذا لو سألت؟</button><a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> نزّل PDF مجانًا</a><button type="button" onClick={onSearch}>ابحث في المخطوط</button><button type="button" className="mobile-purchase-link" onClick={onPurchase}>اطلب النسخة الورقية · ٩٩٩ جنيه مصري</button></div>
+    <div ref={panelRef} id="mobile-navigation" className="mobile-menu-panel" dir="rtl" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
+      <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={18} /></button>
+      <button type="button" onClick={go(onHome)}>الرئيسية</button>
+      <button type="button" onClick={go(onJourney)}>الرحلة</button>
+      <button type="button" onClick={go(onRead)}>اقرأ الكتاب مجانًا</button>
+      <button type="button" onClick={go(onQuestions)}>ماذا لو سألت؟</button>
+      <a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> نزّل PDF مجانًا</a>
+      <button type="button" onClick={go(onSearch)}>ابحث في الكتاب والأسئلة</button>
+      <button type="button" className="mobile-purchase-link" onClick={go(onPurchase)}>اطلب النسخة الورقية · ٩٩٩ جنيه مصري</button>
+      <div className="mobile-menu-info">
+        <button type="button" onClick={go(() => onInfo("about"))}>عن المنصة</button>
+        <button type="button" onClick={go(() => onInfo("methodology"))}>المصادر والمنهجية</button>
+        <button type="button" onClick={go(() => onInfo("content-policy"))}>سياسة المحتوى</button>
+        <button type="button" onClick={go(() => onInfo("contact"))}>تواصل معنا</button>
+      </div>
+    </div>
   </>
 }
 

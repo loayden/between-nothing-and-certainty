@@ -488,7 +488,7 @@ test("the updated appendix is readable from the manuscript matter index", async 
   await page.getByRole("button", { name: "خريطة الرحلة" }).click()
   await page.getByRole("button", { name: /ملحقات إضافية/ }).click()
   await expect(page.locator("#reader-article")).toContainText("وساوس العقيدة")
-  await expect(page.locator(".chapter-meta")).toContainText("460–462")
+  await expect(page.locator(".chapter-meta")).toContainText("460–463")
 })
 
 test("questions companion includes appendix questions and links back to the source", async ({ page }) => {

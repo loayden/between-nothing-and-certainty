@@ -1,0 +1,19 @@
+{
+  "name": "بين العدم واليقين",
+  "short_name": "بين العدم واليقين",
+  "description": "منصة معرفة إسلامية: الكتاب كاملًا، ومكتبة أسئلة وأجوبة، ومساعد مصادر يبحث في محتوى المنصة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080a09",
+  "theme_color": "#080a09",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
