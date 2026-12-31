@@ -380,6 +380,8 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   await expect(assistant).toHaveAccessibleName("افتح مساعد المصادر")
   await expect(assistant).toHaveAttribute("title", /بحث في الكتاب والأسئلة المنشورة/u)
   await expect(assistant).not.toContainText("اسأل المنصة")
+  await expect(assistant).toHaveCSS("opacity", "1")
+  await expect(assistant).toHaveCSS("color", "rgb(93, 69, 20)")
   const assistantBox = await assistant.boundingBox()
   expect(assistantBox).not.toBeNull()
   expect(assistantBox!.width).toBeLessThanOrEqual(44)
@@ -396,6 +398,8 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   await page.locator(".reader-tools-toggle").click()
   await expect(page.locator(".reading-toolbar")).toHaveAttribute("aria-hidden", "false")
   await expect(page.getByRole("button", { name: "تكبير الخط" })).toBeVisible()
+  await page.getByRole("button", { name: "سمة ليلية" }).click()
+  await expect(assistant).toHaveCSS("color", "rgb(240, 215, 132)")
 
   await assistant.click()
   await expect(page.getByRole("dialog", { name: "مساعد المصادر" })).toBeVisible()
