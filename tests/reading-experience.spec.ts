@@ -482,3 +482,34 @@ test("reading and the original PDF are free while physical copies use checkout",
   await expect(page.locator(".checkout-summary")).toContainText("٩٩٩")
   await expect(page.getByRole("button", { name: "تأكيد طلب النسخة الورقية" })).toBeEnabled()
 })
+
+test("the updated appendix is readable from the manuscript matter index", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "خريطة الرحلة" }).click()
+  await page.getByRole("button", { name: /ملحقات إضافية/ }).click()
+  await expect(page.locator("#reader-article")).toContainText("وساوس العقيدة")
+  await expect(page.locator(".chapter-meta")).toContainText("460–462")
+})
+
+test("questions companion includes appendix questions and links back to the source", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "ماذا لو سألت؟" }).click()
+  await expect(page.getByRole("heading", { name: "ماذا لو سألت؟" })).toBeVisible()
+  await page.getByRole("button", { name: /ماذا أفعل مع وساوس العقيدة/ }).click()
+  await expect(page.getByText(/يفرّق الملحق بين الشك الصادق/)).toBeVisible()
+  await page.getByRole("button", { name: /افتح الملحق: ملحقات إضافية/ }).click()
+  await expect(page.locator("#reader-article")).toContainText("وساوس العقيدة")
+})
+
+test("continuous reading mode and exact bookmark records work together", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
+  await page.getByRole("button", { name: "الصفحة التالية" }).last().click()
+  await page.getByRole("button", { name: "احفظ الموضع" }).click()
+  const bookmark = await page.evaluate(() => JSON.parse(localStorage.getItem("between-bookmarks-v1") ?? "[]")[0])
+  expect(bookmark.page).toBe(18)
+  await page.getByRole("button", { name: "متصل" }).click()
+  await expect(page.locator(".reading-article")).toHaveClass(/reading-mode-continuous/)
+  await expect(page.locator(".page-navigation")).toHaveCount(0)
+})

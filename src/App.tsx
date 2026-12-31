@@ -21,11 +21,13 @@ import { estimateMinutes, getChapterBlocks, getPageBlocks, loadManuscript, loadP
 import { getChapterMedia } from "./content/chapter-media"
 import { ChapterVisual } from "./components/ChapterVisual"
 import { ArabicAudioPlayer } from "./components/ArabicAudioPlayer"
+import { questionChapters, questionSections, readerQuestions } from "./content/questions"
 
-type View = "opening" | "journey" | "reader" | "checkout" | "confirmation"
+type View = "opening" | "journey" | "reader" | "questions" | "checkout" | "confirmation"
 type Theme = "warm" | "paper" | "night"
-type ProgressState = { chapterId: string; ratio: number; updatedAt: number }
-type ResumeRequest = { chapterId: string; ratio: number }
+type ProgressState = { chapterId: string; ratio: number; page?: number; updatedAt: number }
+type ResumeRequest = { chapterId: string; ratio: number; page?: number }
+type ReadingBookmark = { id: string; chapterId: string; page: number; label: string; blockKey?: string; createdAt: number }
 type OrderConfirmation = {
   orderNumber: string
   productTitle: string
@@ -49,7 +51,7 @@ const highlightsKey = "between-reading-highlights-v1"
 const settingsKey = "between-reading-settings-v1"
 const completedKey = "between-completed-v1"
 
-type ReadingSettings = { theme: Theme; fontSize: number }
+type ReadingSettings = { theme: Theme; fontSize: number; mode: "page" | "continuous"; lineHeight: number; width: "comfortable" | "wide" }
 
 function loadLocal<T>(key: string, fallback: T): T {
   try {
@@ -73,6 +75,25 @@ function loadStringList(key: string) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
 }
 
+function loadBookmarks(): ReadingBookmark[] {
+  const value = loadLocal<unknown>(bookmarksKey, [])
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    if (typeof item === "string") return [{ id: `${item}-legacy`, chapterId: item, page: 0, label: "علامة محفوظة", createdAt: 0 }]
+    if (!item || typeof item !== "object") return []
+    const bookmark = item as Partial<ReadingBookmark>
+    if (typeof bookmark.id !== "string" || typeof bookmark.chapterId !== "string" || typeof bookmark.page !== "number") return []
+    return [{
+      id: bookmark.id,
+      chapterId: bookmark.chapterId,
+      page: bookmark.page,
+      label: typeof bookmark.label === "string" ? bookmark.label : "علامة محفوظة",
+      blockKey: typeof bookmark.blockKey === "string" ? bookmark.blockKey : undefined,
+      createdAt: typeof bookmark.createdAt === "number" ? bookmark.createdAt : 0,
+    }]
+  })
+}
+
 function loadHighlights() {
   const value = loadLocal<unknown>(highlightsKey, {})
   if (!value || typeof value !== "object" || Array.isArray(value)) return {}
@@ -92,7 +113,13 @@ function loadSettings(): ReadingSettings {
   const stored = loadLocal<Partial<ReadingSettings>>(settingsKey, {})
   const theme = stored.theme === "paper" || stored.theme === "night" ? stored.theme : "warm"
   const size = typeof stored.fontSize === "number" && Number.isFinite(stored.fontSize) ? stored.fontSize : 22
-  return { theme, fontSize: Math.max(18, Math.min(32, size)) }
+  return {
+    theme,
+    fontSize: Math.max(18, Math.min(32, size)),
+    mode: stored.mode === "continuous" ? "continuous" : "page",
+    lineHeight: typeof stored.lineHeight === "number" && Number.isFinite(stored.lineHeight) ? Math.max(1.7, Math.min(2.5, stored.lineHeight)) : 2.08,
+    width: stored.width === "wide" ? "wide" : "comfortable",
+  }
 }
 
 function stageFor(chapter: Chapter) {
@@ -127,13 +154,17 @@ export default function App() {
   const [sourcePage, setSourcePage] = useState(1)
   const [theme, setTheme] = useState<Theme>(() => loadSettings().theme)
   const [fontSize, setFontSize] = useState(() => loadSettings().fontSize)
-  const [bookmarks, setBookmarks] = useState<string[]>(() => loadStringList(bookmarksKey))
+  const [readingMode, setReadingMode] = useState<"page" | "continuous">(() => loadSettings().mode)
+  const [lineHeight, setLineHeight] = useState(() => loadSettings().lineHeight)
+  const [readingWidth, setReadingWidth] = useState<"comfortable" | "wide">(() => loadSettings().width)
+  const [bookmarks, setBookmarks] = useState<ReadingBookmark[]>(loadBookmarks)
   const [history, setHistory] = useState<string[]>(() => loadStringList(historyKey))
   const [completed, setCompleted] = useState<string[]>(() => loadStringList(completedKey))
   const [progress, setProgress] = useState<ProgressState | null>(loadProgress)
   const [resumeRequest, setResumeRequest] = useState<ResumeRequest | null>(null)
   const [highlights, setHighlights] = useState<Record<string, string[]>>(loadHighlights)
   const [selection, setSelection] = useState("")
+  const [searchMatch, setSearchMatch] = useState("")
   const articleRef = useRef<HTMLElement | null>(null)
   const checkoutReturnView = useRef<View>("opening")
   const chapter = chapters.find((item) => item.id === chapterId) ?? chapters[0]
@@ -188,8 +219,8 @@ export default function App() {
   }, [highlights])
 
   useEffect(() => {
-    saveLocal(settingsKey, { theme, fontSize })
-  }, [theme, fontSize])
+    saveLocal(settingsKey, { theme, fontSize, mode: readingMode, lineHeight, width: readingWidth })
+  }, [theme, fontSize, readingMode, lineHeight, readingWidth])
 
   useEffect(() => {
     const onScroll = () => {
@@ -218,7 +249,9 @@ export default function App() {
   useEffect(() => {
     if (!resumeRequest || view !== "reader" || activeSection || chapter.id !== resumeRequest.chapterId || !contentReady) return
     const pageCount = Math.max(1, visibleRange[1] - visibleRange[0] + 1)
-    setPageIndex(Math.round(resumeRequest.ratio * Math.max(0, pageCount - 1)))
+    setPageIndex(typeof resumeRequest.page === "number"
+      ? Math.max(0, Math.min(pageCount - 1, resumeRequest.page - visibleRange[0]))
+      : Math.round(resumeRequest.ratio * Math.max(0, pageCount - 1)))
     setResumeRequest(null)
   }, [resumeRequest, view, activeSection, chapter.id, contentReady])
 
@@ -247,8 +280,28 @@ export default function App() {
     setTocOpen(false)
     setSourceOpen(false)
     setSelection("")
+    setSearchMatch("")
     setHistory((current) => [next.id, ...current.filter((item) => item !== next.id)].slice(0, 8))
     setResumeRequest(resumeRatio > 0 ? { chapterId: next.id, ratio: Math.max(0, Math.min(1, resumeRatio)) } : null)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
+
+  function openSearchHit(hit: SearchHit) {
+    setSearchMatch(hit.query)
+    setSearchOpen(false)
+    setMenuOpen(false)
+    setTocOpen(false)
+    setSourceOpen(false)
+    setSelection("")
+    if (hit.chapter) {
+      setActiveSection(null)
+      setChapterId(hit.chapter.id)
+      setPageIndex(Math.max(0, Math.min(hit.chapter.endPage - hit.chapter.startPage, hit.page - hit.chapter.startPage)))
+      setView("reader")
+      setHistory((current) => [hit.chapter!.id, ...current.filter((item) => item !== hit.chapter!.id)].slice(0, 8))
+    } else if (hit.section) {
+      openSection(hit.section)
+    }
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
   }
 
@@ -268,13 +321,29 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
   }
 
+  function openBookmark(bookmark: ReadingBookmark) {
+    const saved = chapters.find((item) => item.id === bookmark.chapterId)
+    if (!saved) return
+    setActiveSection(null)
+    setChapterId(saved.id)
+    setPageIndex(Math.max(0, Math.min(saved.endPage - saved.startPage, bookmark.page - saved.startPage)))
+    setView("reader")
+    setSearchOpen(false)
+    setMenuOpen(false)
+    setTocOpen(false)
+    setSourceOpen(false)
+    setSearchMatch("")
+    setHistory((current) => [saved.id, ...current.filter((item) => item !== saved.id)].slice(0, 8))
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
+
   function changeReadingPage(nextIndex: number) {
     const pageCount = Math.max(1, visibleRange[1] - visibleRange[0] + 1)
     const boundedIndex = Math.min(pageCount - 1, Math.max(0, nextIndex))
     setPageIndex(boundedIndex)
     if (activeSection) return
     const ratio = pageCount <= 1 ? 0 : boundedIndex / (pageCount - 1)
-    const next = { chapterId: chapter.id, ratio, updatedAt: Date.now() }
+    const next = { chapterId: chapter.id, ratio, page: visibleRange[0] + boundedIndex, updatedAt: Date.now() }
     setProgress(next)
     saveLocal(progressKey, next)
     if (boundedIndex === pageCount - 1) {
@@ -323,10 +392,27 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
   }
 
+  function openQuestions() {
+    setView("questions")
+    setMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
+
   function toggleBookmark() {
-    setBookmarks((current) => current.includes(chapter.id)
-      ? current.filter((item) => item !== chapter.id)
-      : [...current, chapter.id])
+    const page = visibleRange[0] + pageIndex
+    setBookmarks((current) => {
+      const existing = current.find((item) => item.chapterId === chapter.id && item.page === page)
+      return existing
+        ? current.filter((item) => item.id !== existing.id)
+        : [...current, {
+          id: `bookmark-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          chapterId: chapter.id,
+          page,
+          label: `الفصل ${formatNumber(chapter.number)} · ص ${page}`,
+          blockKey: `${page}-0`,
+          createdAt: Date.now(),
+        }]
+    })
   }
 
   function increaseFont(delta: number) {
@@ -388,6 +474,7 @@ export default function App() {
           onJourney={openJourney}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
+          onQuestions={openQuestions}
         />
       )}
 
@@ -402,8 +489,11 @@ export default function App() {
           onOpenSection={openSection}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
+          onQuestions={openQuestions}
           onHome={() => setView("opening")}
           onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
+          onOpenBookmark={openBookmark}
+          onRemoveBookmark={(id) => setBookmarks((current) => current.filter((bookmark) => bookmark.id !== id))}
           onRetry={() => { setLoadError(false); setLoadAttempt((attempt) => attempt + 1) }}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
@@ -423,6 +513,7 @@ export default function App() {
           chapters={chapters}
           bookmarks={bookmarks}
           highlights={highlights[chapter.id] ?? []}
+          searchMatch={searchMatch}
           fontSize={fontSize}
           theme={theme}
           progress={currentReadingProgress}
@@ -435,6 +526,13 @@ export default function App() {
           onOpenSection={openSection}
           onBookmark={toggleBookmark}
           onFontChange={increaseFont}
+          readingMode={readingMode}
+          onReadingMode={setReadingMode}
+          lineHeight={lineHeight}
+          onLineHeight={setLineHeight}
+          readingWidth={readingWidth}
+          onReadingWidth={setReadingWidth}
+          onQuestions={openQuestions}
           onTheme={setTheme}
           onSearch={navigateSearch}
           onPurchase={openPurchase}
@@ -451,6 +549,20 @@ export default function App() {
         />
       )}
 
+      {view === "questions" && (
+        <QuestionLibrary
+          onHome={() => setView("opening")}
+          onJourney={openJourney}
+          onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
+          onOpenChapter={openChapter}
+          onOpenSection={openSection}
+          onSearch={navigateSearch}
+          onPurchase={openPurchase}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+        />
+      )}
+
       {view === "checkout" && <CheckoutPage onBack={closeCheckout} onCreated={orderCreated} />}
 
       {view === "confirmation" && orderConfirmation && <OrderConfirmationPage order={orderConfirmation} onRead={() => openChapter(chapters[0])} onJourney={openJourney} />}
@@ -464,8 +576,7 @@ export default function App() {
           failed={loadError}
           onQuery={setSearchQuery}
           onClose={() => setSearchOpen(false)}
-          onOpen={openChapter}
-          onOpenSection={openSection}
+          onOpen={openSearchHit}
           onRetry={() => { setLoadError(false); setSearchLoading(true); setLoadAttempt((attempt) => attempt + 1) }}
         />
       )}
@@ -491,7 +602,7 @@ export default function App() {
   )
 }
 
-function Opening({ onStart, onJourney, onSearch, onPurchase }: { onStart: () => void; onJourney: () => void; onSearch: () => void; onPurchase: () => void }) {
+function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions }: { onStart: () => void; onJourney: () => void; onSearch: () => void; onPurchase: () => void; onQuestions: () => void }) {
   return (
     <main className="opening-screen" dir="rtl">
       <div className="opening-sky" aria-hidden="true" />
@@ -513,6 +624,7 @@ function Opening({ onStart, onJourney, onSearch, onPurchase }: { onStart: () => 
         <div className="opening-secondary-actions">
           <a className="opening-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> تنزيل الكتاب كاملًا مجانًا</a>
           <button className="opening-purchase" type="button" onClick={onPurchase}>اطلب النسخة الورقية <span>٩٩٩ ج.م</span></button>
+          <button className="opening-purchase" type="button" onClick={onQuestions}>ماذا لو سألت؟</button>
         </div>
         <div className="opening-signature"><span>لؤي الدين</span><span className="signature-dot" /><span>الطبعة الأولى · ٢٠٢٧</span></div>
       </div>
@@ -525,8 +637,8 @@ function Opening({ onStart, onJourney, onSearch, onPurchase }: { onStart: () => 
   )
 }
 
-function SiteNav({ active, onHome, onJourney, onRead, onSearch, onPurchase, onMenu }: {
-  active: "journey" | "reader"; onHome: () => void; onJourney: () => void; onRead: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void
+function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onMenu, menuOpen = false }: {
+  active: "journey" | "reader" | "questions"; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void; menuOpen?: boolean
 }) {
   return (
     <header className="site-nav" dir="rtl">
@@ -537,25 +649,26 @@ function SiteNav({ active, onHome, onJourney, onRead, onSearch, onPurchase, onMe
       <nav className="desktop-nav" aria-label="التنقل الرئيسي">
         <button type="button" className={active === "journey" ? "active" : ""} onClick={onJourney}>الرحلة</button>
         <button type="button" className={active === "reader" ? "active" : ""} onClick={onRead}>اقرأ الكتاب</button>
+        <button type="button" className={active === "questions" ? "active" : ""} onClick={onQuestions}>ماذا لو سألت؟</button>
       </nav>
       <div className="nav-actions">
         <button type="button" className="purchase-nav-action" onClick={onPurchase}>النسخة الورقية <span>٩٩٩ ج.م</span></button>
         <button type="button" className="nav-search" onClick={onSearch}><Search size={16} /><span>ابحث في الكتاب</span><kbd>⌘ K</kbd></button>
-        <button type="button" className="mobile-menu-trigger" onClick={onMenu} aria-label="فتح القائمة"><Command size={19} /></button>
+        <button type="button" className="mobile-menu-trigger" onClick={onMenu} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"} aria-expanded={menuOpen} aria-controls="mobile-navigation"><Command size={19} /></button>
       </div>
     </header>
   )
 }
 
-function Journey({ document, loadError, completed, bookmarks, progress, onOpen, onOpenSection, onSearch, onPurchase, onHome, onRead, onRetry, menuOpen, setMenuOpen }: {
-  document: ManuscriptDocument | null; loadError: boolean; completed: string[]; bookmarks: string[]; progress: ProgressState | null
-  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onSearch: () => void; onPurchase: () => void; onHome: () => void; onRead: () => void; onRetry: () => void; menuOpen: boolean; setMenuOpen: (value: boolean) => void
+function Journey({ document, loadError, completed, bookmarks, progress, onOpen, onOpenSection, onSearch, onPurchase, onQuestions, onHome, onRead, onOpenBookmark, onRemoveBookmark, onRetry, menuOpen, setMenuOpen }: {
+  document: ManuscriptDocument | null; loadError: boolean; completed: string[]; bookmarks: ReadingBookmark[]; progress: ProgressState | null
+  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onSearch: () => void; onPurchase: () => void; onQuestions: () => void; onHome: () => void; onRead: () => void; onOpenBookmark: (bookmark: ReadingBookmark) => void; onRemoveBookmark: (id: string) => void; onRetry: () => void; menuOpen: boolean; setMenuOpen: (value: boolean) => void
 }) {
   const resume = progress ? chapters.find((chapter) => chapter.id === progress.chapterId) : undefined
   return (
     <main className="journey-page" dir="rtl">
-      <SiteNav active="journey" onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={() => setMenuOpen(false)} onRead={onRead} onSearch={onSearch} onPurchase={onPurchase} />}
+      <SiteNav active="journey" onHome={onHome} onJourney={() => window.scrollTo({ top: 0, behavior: "smooth" })} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={() => setMenuOpen(false)} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} />}
       <section className="journey-heading">
         <div className="journey-heading-copy">
           <p className="section-kicker"><span className="kicker-rule" /> فهرس الطريق</p>
@@ -602,13 +715,18 @@ function Journey({ document, loadError, completed, bookmarks, progress, onOpen, 
               onOpen={() => onOpen(firstChapter)}
               onOpenChapter={onOpen}
               onOpenSection={onOpenSection}
-              bookmarkedIds={bookmarks}
+               bookmarkedIds={bookmarks.map((bookmark) => bookmark.chapterId)}
               completedIds={completed}
             />
           )
         })}
         {loadError && <p className="content-error">تعذّر تحميل نص المخطوط. <button type="button" onClick={onRetry}>أعد المحاولة</button></p>}
       </section>
+
+      {bookmarks.length > 0 && <section className="bookmark-shelf" aria-label="علاماتك المحفوظة">
+        <div className="matter-heading"><span>مواضعك المحفوظة</span><span>{formatNumber(bookmarks.length)} علامات</span></div>
+        <div className="bookmark-list">{bookmarks.slice().reverse().map((bookmark) => <div className="bookmark-row" key={bookmark.id}><button type="button" onClick={() => onOpenBookmark(bookmark)}><Bookmark size={15} /> <span>{bookmark.label}</span><ArrowLeft size={13} /></button><button type="button" className="bookmark-remove" onClick={() => onRemoveBookmark(bookmark.id)} aria-label={`حذف ${bookmark.label}`}><X size={14} /></button></div>)}</div>
+      </section>}
 
       <PurchaseSection onPurchase={onPurchase} />
 
@@ -697,11 +815,11 @@ function PurchaseSection({ onPurchase }: { onPurchase: () => void }) {
   )
 }
 
-function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, menuOpen, setMenuOpen, tocOpen, setTocOpen }: {
+function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, searchMatch, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, readingMode, onReadingMode, lineHeight, onLineHeight, readingWidth, onReadingWidth, onQuestions, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, menuOpen, setMenuOpen, tocOpen, setTocOpen }: {
   chapter: Chapter; activeSection: BookSection | null; articleRef: React.RefObject<HTMLElement | null>; stage: Stage; blocks: ReadingBlock[]; wordCount: number; previousChapter?: Chapter; nextChapter?: Chapter; chapters: Chapter[]
-  bookmarks: string[]; highlights: string[]; fontSize: number; theme: Theme; progress: number; history: string[]; document: ManuscriptDocument | null; loadingError: boolean
+  bookmarks: ReadingBookmark[]; highlights: string[]; searchMatch: string; fontSize: number; theme: Theme; progress: number; history: string[]; document: ManuscriptDocument | null; loadingError: boolean
   pageIndex: number; onPageChange: (index: number) => void
-  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onBookmark: () => void; onFontChange: (delta: number) => void; onTheme: (theme: Theme) => void
+  onOpen: (chapter: Chapter, ratio?: number) => void; onOpenSection: (section: BookSection) => void; onBookmark: () => void; onFontChange: (delta: number) => void; readingMode: "page" | "continuous"; onReadingMode: (mode: "page" | "continuous") => void; lineHeight: number; onLineHeight: (value: number) => void; readingWidth: "comfortable" | "wide"; onReadingWidth: (value: "comfortable" | "wide") => void; onQuestions: () => void; onTheme: (theme: Theme) => void
   onSearch: () => void; onPurchase: () => void; onHome: () => void; onJourney: () => void; onCaptureSelection: () => void; onSource: (page: number) => void
   onRemoveHighlight: (value: string) => void; onRetry: () => void
   menuOpen: boolean; setMenuOpen: (value: boolean) => void; tocOpen: boolean; setTocOpen: (value: boolean) => void
@@ -803,8 +921,8 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   }
   return (
     <main className="reader-shell" data-theme={theme} dir="rtl">
-      <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} />
-      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={onJourney} onRead={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} />}
+      <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} />}
       <div className="reader-progress-track" aria-label={`تقدم الفصل ${Math.round(progress * 100)} بالمئة`}><span style={{ width: `${progress * 100}%` }} /></div>
       <div className={`reader-layout ${tocOpen ? "toc-is-open" : ""}`}>
         <aside className="reader-sidebar" aria-label="فهرس الفصول">
@@ -818,7 +936,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
                 {getStageChapters(item.id).map((entry) => (
                   <Fragment key={entry.id}>
                     {chapterGroups.some((group) => group.stageId === item.id && group.firstChapter === entry.number) && <div className="sidebar-group-label">{chapterGroups.find((group) => group.stageId === item.id && group.firstChapter === entry.number)?.title}</div>}
-                    <button type="button" className={`sidebar-chapter ${entry.id === chapter.id ? "selected" : ""} ${bookmarks.includes(entry.id) ? "is-bookmarked" : ""}`} onClick={() => onOpen(entry)}>
+                    <button type="button" className={`sidebar-chapter ${entry.id === chapter.id ? "selected" : ""} ${bookmarks.some((bookmark) => bookmark.chapterId === entry.id) ? "is-bookmarked" : ""}`} onClick={() => onOpen(entry)}>
                       <span>{formatNumber(entry.number)}</span><span>{entry.title}{entry.subject && <small>{entry.subject}</small>}</span>{entry.id === chapter.id && <i />}
                     </button>
                   </Fragment>
@@ -834,6 +952,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
           <div className="reader-mobile-tools">
             <button type="button" onClick={() => setTocOpen(!tocOpen)}><BookOpenText size={16} /> الفهرس</button>
             <button type="button" onClick={onSearch}><Search size={16} /> بحث</button>
+            <button type="button" onClick={() => onReadingMode(readingMode === "page" ? "continuous" : "page")} aria-pressed={readingMode === "continuous"}>{readingMode === "page" ? "متصل" : "صفحة"}</button>
           </div>
           <div className="reading-toolbar" aria-label="أدوات القراءة">
             <div className="toolbar-group font-tools" aria-label="حجم الخط">
@@ -847,8 +966,18 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
               <button type="button" className={`theme-choice paper-choice ${theme === "paper" ? "active" : ""}`} onClick={() => onTheme("paper")} aria-label="سمة ورقية" />
               <button type="button" className={`theme-choice night-choice ${theme === "night" ? "active" : ""}`} onClick={() => onTheme("night")} aria-label="سمة ليلية" />
             </div>
-            {!activeSection && <button type="button" className={`bookmark-control ${bookmarks.includes(chapter.id) ? "saved" : ""}`} onClick={onBookmark} aria-pressed={bookmarks.includes(chapter.id)}>
-              <Bookmark size={16} fill={bookmarks.includes(chapter.id) ? "currentColor" : "none"} strokeWidth={1.6} /><span>{bookmarks.includes(chapter.id) ? "محفوظ" : "احفظ الموضع"}</span>
+            <div className="reading-mode-tools" role="group" aria-label="طريقة عرض الكتاب">
+              <button type="button" className={readingMode === "page" ? "active" : ""} onClick={() => onReadingMode("page")}>صفحة</button>
+              <button type="button" className={readingMode === "continuous" ? "active" : ""} onClick={() => onReadingMode("continuous")}>متصل</button>
+            </div>
+            <button type="button" className="reading-detail-control" onClick={() => onLineHeight(lineHeight >= 2.4 ? 1.9 : Number((lineHeight + .2).toFixed(2)))} aria-label="تغيير تباعد السطور">
+              تباعد السطور
+            </button>
+            <button type="button" className="reading-detail-control" onClick={() => onReadingWidth(readingWidth === "comfortable" ? "wide" : "comfortable")} aria-label="تغيير عرض القراءة">
+              {readingWidth === "comfortable" ? "عرض مريح" : "عرض أوسع"}
+            </button>
+            {!activeSection && <button type="button" className={`bookmark-control ${bookmarks.some((bookmark) => bookmark.chapterId === chapter.id && bookmark.page === currentPage) ? "saved" : ""}`} onClick={onBookmark} aria-pressed={bookmarks.some((bookmark) => bookmark.chapterId === chapter.id && bookmark.page === currentPage)}>
+              <Bookmark size={16} fill={bookmarks.some((bookmark) => bookmark.chapterId === chapter.id && bookmark.page === currentPage) ? "currentColor" : "none"} strokeWidth={1.6} /><span>{bookmarks.some((bookmark) => bookmark.chapterId === chapter.id && bookmark.page === currentPage) ? "العلامة محفوظة" : "احفظ الموضع"}</span>
             </button>}
             {!activeSection && <button type="button" className={`audio-toggle ${audioOpen ? "active" : ""}`} onClick={() => setAudioOpen(!audioOpen)} aria-expanded={audioOpen} aria-label={audioOpen ? "إغلاق القراءة الصوتية" : "استمع إلى هذا الفصل"}><Headphones size={16} /><span>{audioOpen ? "الصوت مفتوح" : "استمع"}</span></button>}
           </div>
@@ -859,16 +988,16 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
             if (block) onPageChange(Math.max(0, Math.min(pageCount - 1, block.page - startPage)))
           }} onClose={() => { setAudioOpen(false); setActiveAudioKey(null) }} />}
 
-          <div className="page-navigation" aria-label="تنقل صفحات الكتاب">
+          {readingMode === "page" && <div className="page-navigation" aria-label="تنقل صفحات الكتاب">
             <button type="button" aria-label="الصفحة السابقة" disabled={currentIndex === 0} onClick={() => goToPage(currentIndex - 1, "previous")}><ArrowRight size={17} /><span>السابقة</span></button>
             <div className="page-navigation-index"><strong>ص {currentPage} من ٤٥٨</strong><small>صفحة {currentIndex + 1} من {pageCount} في هذا الموضع</small></div>
             <button type="button" aria-label="الصفحة التالية" disabled={currentIndex === pageCount - 1} onClick={() => goToPage(currentIndex + 1, "next")}><span>التالية</span><ArrowLeft size={17} /></button>
-          </div>
+          </div>}
 
-          <article id="reader-article" ref={articleRef} className="reading-article" style={{ "--reading-size": `${fontSize}px` } as React.CSSProperties} onMouseUp={onCaptureSelection}>
+            <article id="reader-article" ref={articleRef} className={`reading-article reading-mode-${readingMode} reading-width-${readingWidth}`} style={{ "--reading-size": `${fontSize}px`, "--reading-line-height": lineHeight } as React.CSSProperties} onMouseUp={onCaptureSelection}>
             <section key={currentPage} className={`book-page book-page-turn-${turnDirection}`} data-page-number={currentPage} tabIndex={0} aria-label={`صفحة ${currentPage} من المخطوط`} onKeyDown={onPageKeyDown} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { pointerStart.current = null }} onWheel={onTrackpad}>
-            {!isFirstPage && <div className="chapter-running-head"><span>{activeSection ? "موضع من المخطوط" : `الفصل ${formatNumber(chapter.number)}`}</span><strong>{displayTitle}</strong></div>}
-            {isFirstPage && <div className="chapter-open">
+             {!isFirstPage && <div className="chapter-running-head"><span>{activeSection ? "موضع من المخطوط" : `الفصل ${formatNumber(chapter.number)}`}</span><h1><strong>{displayTitle}</strong></h1></div>}
+             {(isFirstPage || readingMode === "continuous") && <div className="chapter-open">
               <div className="chapter-overline"><span>{activeSection ? activeSection.stageId ? `المرحلة ${formatNumber(activeStage.id)}` : "من المخطوط" : `المرحلة ${formatNumber(stage.id)}`}</span><span className="overline-dot" /><span>{activeStage.title}</span></div>
               <div className={`chapter-number ${activeSection ? "section-number" : ""}`}>{activeSection ? "—" : formatNumber(chapter.number)}</div>
               <h1>{displayTitle}</h1>
@@ -878,22 +1007,24 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
               {sourceViewerAvailable && <button className="source-page-button" type="button" onClick={() => onSource(sourceButtonPage)}><span className="source-page-mark" /> الصفحة الأصلية · ص {currentPage} <ArrowLeft size={15} /></button>}
             </div>}
 
-            {isFirstPage && !activeSection && <ChapterVisual media={getChapterMedia(chapter)} onOpenSource={sourceViewerAvailable ? onSource : undefined} />}
+             {(isFirstPage || readingMode === "continuous" || Boolean(searchMatch)) && !activeSection && <ChapterVisual media={getChapterMedia(chapter)} onOpenSource={sourceViewerAvailable ? onSource : undefined} />}
 
-            <div className="reading-body" style={{ fontSize: `var(--reading-size)` }}>
-              {loadingError ? <p className="content-error">تعذّر تحميل هذا الجزء من المخطوط. <button type="button" onClick={onRetry}>أعد المحاولة</button></p> : !manuscript ? <div className="reading-loading" aria-label="يُحمّل نص المخطوط"><span /><span /><span /><span /></div> : currentBlocks.length ? currentBlocks.map((block) => (
-                <ReadingBlockView key={`${block.block.page}-${block.sourceIndex}`} block={block.block} highlights={highlights} onRemoveHighlight={onRemoveHighlight} audioCurrent={activeAudioKey === `${block.block.page}-${block.sourceIndex}`} />
-              )) : <p className="empty-manuscript-page">صفحة بلا نص مستخرج · ص {currentPage}</p>}
-            </div>
+             <div className="reading-body" style={{ fontSize: `var(--reading-size)` }}>
+               {loadingError ? <p className="content-error">تعذّر تحميل هذا الجزء من المخطوط. <button type="button" onClick={onRetry}>أعد المحاولة</button></p> : !manuscript ? <div className="reading-loading" aria-label="يُحمّل نص المخطوط"><span /><span /><span /><span /></div> : readingMode === "continuous" ? blocks.map((block, index) => (
+                  <ReadingBlockView key={`${block.page}-${index}`} block={block} highlights={highlights} searchMatch={searchMatch} onRemoveHighlight={onRemoveHighlight} audioCurrent={activeAudioKey === `${block.page}-${index}`} />
+               )) : currentBlocks.length ? currentBlocks.map((block) => (
+                  <ReadingBlockView key={`${block.block.page}-${block.sourceIndex}`} block={block.block} highlights={highlights} searchMatch={searchMatch} onRemoveHighlight={onRemoveHighlight} audioCurrent={activeAudioKey === `${block.block.page}-${block.sourceIndex}`} />
+               )) : <p className="empty-manuscript-page">صفحة بلا نص مستخرج · ص {currentPage}</p>}
+             </div>
 
             <div className="page-folio"><span>نص مستخرج من المخطوط</span><span>ص {currentPage}</span>{sourceViewerAvailable ? <button type="button" onClick={() => onSource(sourceButtonPage)}>افتح الصفحة الأصلية <ArrowLeft size={14} /></button> : <small className="source-viewer-unavailable">النسخة المصوّرة غير متاحة حاليا</small>}</div>
             </section>
 
-            <div className="page-navigation page-navigation-bottom" aria-label="تنقل صفحات الكتاب">
+             {readingMode === "page" && <div className="page-navigation page-navigation-bottom" aria-label="تنقل صفحات الكتاب">
               <button type="button" aria-label="الصفحة السابقة" disabled={currentIndex === 0} onClick={() => goToPage(currentIndex - 1, "previous")}><ArrowRight size={17} /><span>الصفحة السابقة</span></button>
               <div className="page-navigation-index"><strong>ص {currentPage} من ٤٥٨</strong><small>{formatNumber(currentIndex + 1)} / {formatNumber(pageCount)}</small></div>
               <button type="button" aria-label="الصفحة التالية" disabled={currentIndex === pageCount - 1} onClick={() => goToPage(currentIndex + 1, "next")}><span>الصفحة التالية</span><ArrowLeft size={17} /></button>
-            </div>
+             </div>}
 
             {isLastPage && <div className="chapter-end-nav">
               <div className="chapter-end-label"><span className="end-sigil" /><span>{activeSection ? "نهاية هذا الموضع" : `نهاية الفصل ${formatNumber(chapter.number)}`}</span><span className="end-line" /></div>
@@ -915,8 +1046,8 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   )
 }
 
-function ReadingBlockView({ block, highlights, onRemoveHighlight, audioCurrent = false }: { block: ReadingBlock; highlights: string[]; onRemoveHighlight: (value: string) => void; audioCurrent?: boolean }) {
-  const content = useMemo(() => highlight(block.text, highlights, onRemoveHighlight), [block.text, highlights, onRemoveHighlight])
+function ReadingBlockView({ block, highlights, searchMatch = "", onRemoveHighlight, audioCurrent = false }: { block: ReadingBlock; highlights: string[]; searchMatch?: string; onRemoveHighlight: (value: string) => void; audioCurrent?: boolean }) {
+  const content = useMemo(() => highlight(block.text, highlights, onRemoveHighlight, searchMatch), [block.text, highlights, onRemoveHighlight, searchMatch])
   if (block.type === "verse") return <blockquote className="quran-passage" dir="rtl"><p>{content}</p><span className="verse-page">ص {block.page}</span></blockquote>
   if (block.type === "reflection") return <div className={`reflection-block ${audioCurrent ? "audio-current" : ""}`}><span className="reflection-mark">✦</span><h2>{content}</h2><span className="reflection-page">وقفة · ص {block.page}</span></div>
   if (block.type === "heading") return <h2 className={`manuscript-heading ${audioCurrent ? "audio-current" : ""}`}>{content}</h2>
@@ -924,7 +1055,7 @@ function ReadingBlockView({ block, highlights, onRemoveHighlight, audioCurrent =
   return <p className={`manuscript-paragraph ${audioCurrent ? "audio-current" : ""}`}>{content}</p>
 }
 
-function highlight(text: string, values: string[], onRemove: (value: string) => void) {
+function highlight(text: string, values: string[], onRemove: (value: string) => void, transientValue = "") {
   const matches = values.flatMap((value) => {
     if (!value) return []
     const found: Array<{ value: string; start: number; end: number }> = []
@@ -940,16 +1071,19 @@ function highlight(text: string, values: string[], onRemove: (value: string) => 
   for (const match of matches) {
     if (match.start < cursor) continue
     if (match.start > cursor) segments.push(text.slice(cursor, match.start))
-    segments.push(<mark className="saved-highlight" key={`${match.start}-${match.value}`} role="button" tabIndex={0} aria-label={`إزالة التمييز: ${match.value}`} title="انقر لإزالة التمييز" onClick={() => onRemove(match.value)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onRemove(match.value) } }}>{match.value}</mark>)
+    const transient = Boolean(transientValue && match.value === transientValue)
+    segments.push(transient
+      ? <mark className="search-hit" key={`${match.start}-${match.value}`}>{match.value}</mark>
+      : <mark className="saved-highlight" key={`${match.start}-${match.value}`} role="button" tabIndex={0} aria-label={`إزالة التمييز: ${match.value}`} title="انقر لإزالة التمييز" onClick={() => onRemove(match.value)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onRemove(match.value) } }}>{match.value}</mark>)
     cursor = match.end
   }
   if (cursor < text.length) segments.push(text.slice(cursor))
   return segments.length ? segments : text
 }
 
-function SearchDialog({ query, committed, results, loading, failed, onQuery, onClose, onOpen, onOpenSection, onRetry }: {
+function SearchDialog({ query, committed, results, loading, failed, onQuery, onClose, onOpen, onRetry }: {
   query: string; committed: string; results: SearchHit[]; loading: boolean; failed: boolean
-  onQuery: (value: string) => void; onClose: () => void; onOpen: (chapter: Chapter) => void; onOpenSection: (section: BookSection) => void; onRetry: () => void
+  onQuery: (value: string) => void; onClose: () => void; onOpen: (hit: SearchHit) => void; onRetry: () => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const closeRef = useRef(onClose)
@@ -983,7 +1117,7 @@ function SearchDialog({ query, committed, results, loading, failed, onQuery, onC
           {failed && <p className="content-error">تعذّر تحميل نص البحث. <button type="button" onClick={onRetry}>أعد المحاولة</button></p>}
           {!loading && committed.length > 1 && results.length === 0 && !failed && <div className="search-empty"><span className="search-empty-rule" /><p>لم تظهر نتائج لهذه العبارة.</p><small>جرّب كلمة أخرى من نص المخطوط.</small></div>}
           {!loading && results.map((hit, index) => (
-            <button type="button" className="search-result" key={`${hit.chapter?.id ?? hit.section?.id}-${hit.page}`} onClick={() => hit.chapter ? onOpen(hit.chapter) : hit.section ? onOpenSection(hit.section) : undefined}>
+              <button type="button" className="search-result" key={`${hit.chapter?.id ?? hit.section?.id}-${hit.page}`} onClick={() => onOpen(hit)}>
               <span className="result-index">{formatNumber(index + 1)}</span><span className="result-body"><span className="result-meta">{hit.chapter ? `المرحلة ${formatNumber(hit.chapter.stageId)} · الفصل ${formatNumber(hit.chapter.number)}` : `المخطوط · صفحة ${hit.page}`}</span><strong>{hit.title}</strong><span className="result-excerpt">{hit.excerpt}</span></span><ArrowLeft size={16} />
             </button>
           ))}
@@ -1247,8 +1381,99 @@ function OrderConfirmationPage({ order, onRead, onJourney }: { order: OrderConfi
   )
 }
 
-function MobileMenu({ onClose, onJourney, onRead, onSearch, onPurchase }: { onClose: () => void; onJourney: () => void; onRead: () => void; onSearch: () => void; onPurchase: () => void }) {
-  return <div className="mobile-menu-panel" dir="rtl"><button type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={18} /></button><button type="button" onClick={onJourney}>الرحلة</button><button type="button" onClick={onRead}>اقرأ الكتاب مجانًا</button><a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> نزّل PDF مجانًا</a><button type="button" onClick={onSearch}>ابحث في المخطوط</button><button type="button" className="mobile-purchase-link" onClick={onPurchase}>اطلب النسخة الورقية · ٩٩٩ جنيه مصري</button></div>
+function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSection, onSearch, onPurchase, menuOpen, setMenuOpen }: {
+  onHome: () => void
+  onJourney: () => void
+  onRead: () => void
+  onOpenChapter: (chapter: Chapter) => void
+  onOpenSection: (section: BookSection) => void
+  onSearch: () => void
+  onPurchase: () => void
+  menuOpen: boolean
+  setMenuOpen: (value: boolean) => void
+}) {
+  const [query, setQuery] = useState("")
+  const [category, setCategory] = useState("الكل")
+  const [openId, setOpenId] = useState<string | null>(null)
+  const categories = ["الكل", ...Array.from(new Set(readerQuestions.map((item) => item.category)))]
+  const filtered = readerQuestions.filter((item) => {
+    const matchesCategory = category === "الكل" || item.category === category
+    const haystack = `${item.question} ${item.answer} ${item.category}`.toLocaleLowerCase("ar")
+    return matchesCategory && (!query.trim() || haystack.includes(query.trim().toLocaleLowerCase("ar")))
+  })
+  return (
+    <main className="questions-page" dir="rtl">
+      <SiteNav active="questions" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={() => window.scrollTo({ top: 0, behavior: "smooth" })} onSearch={onSearch} onPurchase={onPurchase} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onJourney={onJourney} onRead={onRead} onQuestions={() => setMenuOpen(false)} onSearch={onSearch} onPurchase={onPurchase} />}
+      <section className="questions-hero">
+        <p className="section-kicker"><span className="kicker-rule" /> رفيق الرحلة</p>
+        <h1>ماذا لو <em>سألت؟</em></h1>
+        <p>أسئلة تبحث عن اليقين — مساحة مرافقة للكتاب، تُعيد ترتيب الأسئلة التي قد تخطر للقارئ وتربط كل إجابة بموضعها في الرحلة.</p>
+        <button type="button" onClick={onRead}>عد إلى القراءة <ArrowLeft size={15} /></button>
+      </section>
+      <section className="questions-library" aria-label="مكتبة الأسئلة">
+        <div className="questions-tools">
+          <label><Search size={16} /><span className="sr-only">ابحث في الأسئلة</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأسئلة…" /></label>
+          <div className="question-categories" aria-label="تصنيف الأسئلة">
+            {categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}
+          </div>
+        </div>
+        <div className="questions-list">
+          {filtered.map((item) => {
+            const open = openId === item.id
+            return (
+              <article className={`question-card ${open ? "open" : ""}`} key={item.id}>
+                <button type="button" className="question-trigger" aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
+                  <span className="question-number">{formatNumber(readerQuestions.indexOf(item) + 1)}</span>
+                  <span><small>{item.category}</small><strong>{item.question}</strong></span>
+                  <ChevronDown size={17} />
+                </button>
+                {open && <div className="question-answer"><p>{item.answer}</p><div className="question-links">{questionChapters(item).map((chapter) => <button type="button" key={chapter.id} onClick={() => onOpenChapter(chapter)}>اقرأ: {chapter.title} <ArrowLeft size={13} /></button>)}{questionSections(item).map((section) => <button type="button" key={section.id} onClick={() => onOpenSection(section)}>افتح الملحق: {section.title} <ArrowLeft size={13} /></button>)}</div></div>}
+              </article>
+            )
+          })}
+          {!filtered.length && <p className="search-hint">لم تظهر أسئلة بهذه العبارة.</p>}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function MobileMenu({ onClose, onJourney, onRead, onQuestions, onSearch, onPurchase }: { onClose: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key !== "Tab" || !panelRef.current) return
+      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>("button, a[href], input, [tabindex]:not([tabindex='-1'])"))
+        .filter((element) => !element.hasAttribute("disabled"))
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.setTimeout(() => document.querySelector<HTMLElement>(".mobile-menu-trigger")?.focus(), 0)
+    }
+  }, [])
+  return <>
+    <button type="button" className="mobile-menu-backdrop" aria-label="إغلاق القائمة" onClick={onClose} />
+    <div ref={panelRef} id="mobile-navigation" className="mobile-menu-panel" dir="rtl" role="dialog" aria-modal="true" aria-label="قائمة التنقل"><button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق القائمة"><X size={18} /></button><button type="button" onClick={onJourney}>الرحلة</button><button type="button" onClick={onRead}>اقرأ الكتاب مجانًا</button><button type="button" onClick={onQuestions}>ماذا لو سألت؟</button><a href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} /> نزّل PDF مجانًا</a><button type="button" onClick={onSearch}>ابحث في المخطوط</button><button type="button" className="mobile-purchase-link" onClick={onPurchase}>اطلب النسخة الورقية · ٩٩٩ جنيه مصري</button></div>
+  </>
 }
 
 function documentRoot() {

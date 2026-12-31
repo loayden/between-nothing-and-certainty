@@ -51,6 +51,14 @@ python3 -m pip install -r requirements-extract.txt
 python3 scripts/extract_manuscript.py /path/to/quran_science_book.pdf
 ```
 
-The reader maps printed pages 1–458; the supplied PDF has 459 physical pages. Original-page viewing and the download use the same supplied PDF now served from `public/downloads/`.
+The current supplied PDF has 463 extracted physical pages. The updated version adds pages 460–462 under “ملحقات إضافية: الإيمان، الكون، والعلم”; original-page viewing and the download use the same PDF served from `public/downloads/`.
+
+Run the conservative integrity audit with:
+
+```sh
+npm run manuscript:audit
+```
+
+The audit reports suspicious extraction patterns without rewriting the manuscript. Quranic passages and uncertain Arabic text remain flagged for authoritative human verification.
 
 Reading settings, bookmarks, highlights, history, and progress are stored in the current browser's local storage. Customer information is never stored there. The project has no account service or AI API configured, so the optional AI companion is not included.

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "start": "node server/index.mjs",
     "orders:show": "node server/show-order.mjs",
+    "manuscript:audit": "python3 scripts/audit_manuscript.py",
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test"
   },

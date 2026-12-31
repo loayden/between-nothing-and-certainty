@@ -166,6 +166,7 @@ export const backMatter: BookSection[] = [
   { id: "glossary", title: "مسرد المصطلحات", startPage: 453, endPage: 454 },
   { id: "index", title: "فهرس الأسماء والمصطلحات", startPage: 455, endPage: 457 },
   { id: "about-author", title: "عن المؤلف", startPage: 458, endPage: 458 },
+  { id: "new-appendix", title: "ملحقات إضافية: الإيمان، الكون، والعلم", startPage: 460, endPage: 462 },
 ]
 
 export function getStageChapters(stageId: number) {

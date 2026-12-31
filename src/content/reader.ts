@@ -208,7 +208,7 @@ export function estimateMinutes(text: string) {
   return Math.max(1, Math.ceil(text.trim().split(/\s+/).length / 190))
 }
 
-export type SearchHit = { title: string; page: number; excerpt: string; chapter?: Chapter; section?: BookSection }
+export type SearchHit = { title: string; page: number; blockIndex: number; excerpt: string; query: string; chapter?: Chapter; section?: BookSection }
 
 export function searchBook(document: ManuscriptDocument, query: string): SearchHit[] {
   const term = normalizeSearchText(query)
@@ -222,14 +222,19 @@ export function searchBook(document: ManuscriptDocument, query: string): SearchH
   }))
   const targets = [...sectionTargets, ...chapterTargets].sort((a, b) => a.startPage - b.startPage)
   const hits = targets.flatMap((target) => {
-    const source = normalizeSearchText(getPageBlocks(document, target.startPage, target.endPage).map((block) => block.text).join(" "))
+    const blocks = getPageBlocks(document, target.startPage, target.endPage)
+    const blockIndex = blocks.findIndex((block) => findSearchIndex(normalizeSearchText(block.text), term) >= 0)
+    if (blockIndex < 0) return []
+    const block = blocks[blockIndex]
+    const source = normalizeSearchText(block.text)
     const index = findSearchIndex(source, term)
-    if (index < 0) return []
     const start = Math.max(0, index - 70)
     const end = Math.min(source.length, index + term.length + 115)
     return [{
       title: target.title,
-      page: target.startPage,
+      page: block.page,
+      blockIndex,
+      query,
       excerpt: source.slice(start, end).replace(/\s+/g, " ").trim(),
       ...( "chapter" in target ? { chapter: target.chapter } : {}),
       ...( "section" in target ? { section: target.section } : {}),
