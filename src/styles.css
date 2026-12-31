@@ -2016,6 +2016,9 @@ main:focus { outline: none; }
 .reader-main.audio-open .reading-toolbar { max-height: 150px; }
 .reader-main .page-navigation:not(.page-navigation-bottom) { display: none; }
 .reading-article { padding-top: 21px; }
+body:has(.reader-shell) .back-to-top {
+  bottom: calc(74px + env(safe-area-inset-bottom));
+}
 .book-page {
   min-height: 62vh;
   padding: clamp(22px, 4vw, 48px) clamp(20px, 5.2vw, 72px) 26px;

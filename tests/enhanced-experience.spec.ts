@@ -418,6 +418,18 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
     })
     expect(assistantInset.top).toBeLessThan(20)
     expect(assistantInset.right).toBeLessThan(20)
+
+    await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }))
+    const backToTop = page.locator(".back-to-top")
+    const previousPage = page.locator(".page-navigation.page-navigation-bottom").getByRole("button", { name: "الصفحة السابقة" })
+    await expect(backToTop).toBeVisible()
+    const overlap = await page.evaluate(() => {
+      const top = document.querySelector<HTMLElement>(".back-to-top")!.getBoundingClientRect()
+      const previous = document.querySelector<HTMLElement>(".page-navigation-bottom button[aria-label='الصفحة السابقة']")!.getBoundingClientRect()
+      return top.left < previous.right && top.right > previous.left && top.top < previous.bottom && top.bottom > previous.top
+    })
+    expect(overlap, "back-to-top must not cover the sticky previous-page arrow").toBe(false)
+    await expect(previousPage).toBeVisible()
   }
 })
 
