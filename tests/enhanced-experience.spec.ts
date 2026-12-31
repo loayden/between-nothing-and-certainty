@@ -482,6 +482,14 @@ test("reduced motion and extreme viewport widths stay within bounds", async ({ p
       await page.goto(route)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, `${route} horizontal overflow at ${width}px`).toBeLessThanOrEqual(0)
+      if (route === "/questions" && width <= 768) {
+        for (const selector of [".question-categories button", ".question-views button", ".question-topics button"]) {
+          const target = page.locator(selector).first()
+          await expect(target).toBeVisible()
+          const box = await target.boundingBox()
+          expect(box?.height, `${selector} touch height at ${width}px`).toBeGreaterThanOrEqual(44)
+        }
+      }
     }
   }
 })
