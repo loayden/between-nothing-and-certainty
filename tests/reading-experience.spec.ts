@@ -94,6 +94,7 @@ test("Arabic device reading supports playback controls and never speaks with an 
   })
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "استمع إلى هذا الفصل" }).click()
   for (const width of [360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 850 })
@@ -129,6 +130,7 @@ test("Arabic audio reports when the device has no Arabic voice", async ({ page }
   })
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "استمع إلى هذا الفصل" }).click()
   await expect(page.getByText("لا يتوفر صوت عربي محلي على هذا الجهاز. لن نستخدم صوتًا بلغة أخرى.")).toBeVisible()
   await expect(page.getByRole("button", { name: "تشغيل القراءة" })).toBeDisabled()
@@ -147,8 +149,7 @@ test("real photographs load in the universe and embryology chapters", async ({ p
   await expect(page.locator(".chapter-video-link")).toContainText("NASA Scientific Visualization Studio")
   if (testInfo.project.name === "desktop-chromium") await page.screenshot({ path: "output/playwright/11-universe-photo-chapter.png", fullPage: false })
 
-  if (testInfo.project.name === "mobile-chromium") await page.locator(".reader-mobile-tools button").nth(1).click()
-  else await page.getByRole("button", { name: /ابحث في الكتاب/ }).click()
+  await page.locator(".reader-mobile-tools button").nth(1).click()
   await page.getByRole("searchbox").fill("قبل أن ترى النور")
   await page.locator(".search-result").filter({ hasText: "قبل أن ترى النور" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("قبل أن ترى النور")
@@ -174,6 +175,7 @@ test("opens the manuscript and keeps reading controls functional", async ({ page
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).not.toContainText("الإنسان الذي خرج من الغابة")
   if (testInfo.project.name === "desktop-chromium") await page.screenshot({ path: "output/playwright/06-chapter-reading-desktop.png", fullPage: false })
 
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   await expect(page.getByRole("button", { name: "محفوظ" })).toBeVisible()
   await page.getByRole("button", { name: "تكبير الخط" }).click()
@@ -207,14 +209,12 @@ test("opens the manuscript and keeps reading controls functional", async ({ page
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "19")
   await page.getByRole("button", { name: /الفصل التالي/ }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("سلسلة الأسباب: ماذا تقول الفيزياء عن البداية؟")
+  await page.getByRole("button", { name: "فتح فهرس الفصول" }).click()
   await expect(page.locator(".sidebar-history")).toContainText("الإنسان الذي خرج من الغابة")
+  await page.getByRole("button", { name: "إغلاق فهرس الفصول" }).click()
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).toHaveText(/^قبل أن أسأل الفلاسفة/u)
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).not.toContainText("سلسلة الأسباب")
-  if (testInfo.project.name === "mobile-chromium") {
-    await page.locator(".reader-mobile-tools button").nth(1).click()
-  } else {
-    await page.getByRole("button", { name: /ابحث في الكتاب/ }).click()
-  }
+  await page.locator(".reader-mobile-tools button").nth(1).click()
   const search = page.getByRole("searchbox")
   await search.fill("الفيزياء")
   await expect(page.locator(".search-result").first()).toBeVisible()
@@ -258,6 +258,7 @@ test("bookmarks, highlights, settings, and history persist and can be removed", 
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   await page.getByRole("button", { name: "تكبير الخط" }).click()
   await page.getByRole("button", { name: "سمة ليلية" }).click()
@@ -278,6 +279,7 @@ test("bookmarks, highlights, settings, and history persist and can be removed", 
 
   await page.reload()
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await page.locator(".reader-tools-toggle").click()
   await expect(page.getByRole("button", { name: "محفوظ" })).toBeVisible()
   await expect(page.locator(".reader-shell")).toHaveAttribute("data-theme", "night")
   await expect(page.locator(".reading-body")).toHaveCSS("font-size", "23px")
@@ -311,8 +313,7 @@ test("search finds content in the final manuscript chunk and reports empty resul
   await expect(page.locator("#reader-article h1")).toHaveText("الكون يتكلّم، والاختيار لك")
   await expect(page.locator(".chapter-meta")).toContainText("445–447")
 
-  if (testInfo.project.name === "mobile-chromium") await page.locator(".reader-mobile-tools button").nth(1).click()
-  else await page.getByRole("button", { name: /ابحث في الكتاب/ }).click()
+  await page.locator(".reader-mobile-tools button").nth(1).click()
   await page.getByRole("searchbox").fill("عبارةلاوجودلهاعلىالإطلاق")
   await expect(page.getByText("لم تظهر نتائج لهذه العبارة.")).toBeVisible({ timeout: 8_000 })
 })
@@ -399,6 +400,7 @@ test("reading remains usable when local storage is unavailable", async ({ page }
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "تكبير الخط" }).click()
   await expect(page.locator(".reading-body")).toHaveCSS("font-size", "23px")
   await page.getByRole("button", { name: "سمة ورقية" }).click()
@@ -449,16 +451,9 @@ test("page turning follows RTL keyboard and horizontal swipe directions", async 
   await bookPage.dispatchEvent("wheel", { deltaX: 82, deltaY: 0 })
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "17")
 
-  await page.evaluate(() => {
-    const element = document.querySelector<HTMLElement>(".book-page")!
-    window.scrollTo({ top: element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 1, behavior: "instant" })
-  })
+  // Vertical movement belongs to natural reading scroll, not page-turn gestures.
   await bookPage.dispatchEvent("wheel", { deltaY: 85 })
-  await expect(bookPage).toHaveAttribute("data-page-number", "18")
-  await page.evaluate(() => {
-    const element = document.querySelector<HTMLElement>(".book-page")!
-    window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top - 156, behavior: "instant" })
-  })
+  await expect(bookPage).toHaveAttribute("data-page-number", "17")
   await bookPage.dispatchEvent("wheel", { deltaY: -85 })
   await expect(bookPage).toHaveAttribute("data-page-number", "17")
 })
@@ -506,10 +501,15 @@ test("continuous reading mode and exact bookmark records work together", async (
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
   await page.getByRole("button", { name: "الصفحة التالية" }).last().click()
+  await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   const bookmark = await page.evaluate(() => JSON.parse(localStorage.getItem("between-bookmarks-v1") ?? "[]")[0])
   expect(bookmark.page).toBe(18)
-  await page.getByRole("button", { name: "متصل" }).click()
+  if (await page.locator(".reader-mobile-tools").isVisible()) {
+    await page.locator(".reader-mobile-tools").getByRole("button", { name: "متصل" }).click()
+  } else {
+    await page.locator(".reading-mode-tools").getByRole("button", { name: "متصل" }).click()
+  }
   await expect(page.locator(".reading-article")).toHaveClass(/reading-mode-continuous/)
   await expect(page.locator(".page-navigation")).toHaveCount(0)
 })

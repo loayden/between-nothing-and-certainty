@@ -355,6 +355,60 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   expect(readerWidth).toBeLessThanOrEqual(0)
 })
 
+test("reader hides global navigation, reveals it on demand and keeps reading tools quiet", async ({ page, isMobile }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  const readerNav = page.locator(".reader-shell")
+  const revealNav = page.getByRole("button", { name: "إظهار شريط التنقل" })
+  await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
+  await expect(revealNav).toBeVisible()
+  await expect(page.locator(".reading-toolbar")).toHaveAttribute("aria-hidden", "true")
+  await expect(page.locator(".reader-tools-toggle")).toHaveAttribute("aria-expanded", "false")
+  await expect(page.locator(".reader-sidebar")).not.toHaveClass(/toc-is-open/)
+
+  const assistant = page.locator(".assistant-fab-compact")
+  await expect(assistant).toBeVisible()
+  await expect(assistant).toHaveAccessibleName("افتح مساعد المصادر")
+  await expect(assistant).not.toContainText("اسأل المنصة")
+  const assistantBox = await assistant.boundingBox()
+  expect(assistantBox).not.toBeNull()
+  expect(assistantBox!.width).toBeLessThanOrEqual(40)
+
+  await revealNav.click()
+  await expect(readerNav).toHaveClass(/reader-nav-visible/)
+  await expect(page.locator(".reader-shell > .site-nav")).toHaveCSS("position", "fixed")
+  await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }))
+  await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
+  await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }))
+  await expect(readerNav).toHaveClass(/reader-nav-visible/)
+
+  await page.locator(".reader-tools-toggle").click()
+  await expect(page.locator(".reading-toolbar")).toHaveAttribute("aria-hidden", "false")
+  await expect(page.getByRole("button", { name: "تكبير الخط" })).toBeVisible()
+
+  await assistant.click()
+  await expect(page.getByRole("dialog", { name: "مساعد المصادر" })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "مساعد المصادر" })).toHaveCSS("position", "fixed")
+  await page.getByRole("button", { name: "إغلاق المساعد" }).click()
+  await expect(page.getByRole("dialog", { name: "مساعد المصادر" })).toHaveCount(0)
+
+  await page.getByRole("button", { name: "فتح فهرس الفصول" }).click()
+  await expect(page.locator(".reader-layout")).toHaveClass(/toc-is-open/)
+  await expect(page.getByRole("button", { name: "إغلاق فهرس الفصول" })).toBeVisible()
+  await page.getByRole("button", { name: "إغلاق فهرس الفصول" }).click()
+  await expect(page.locator(".reader-layout")).not.toHaveClass(/toc-is-open/)
+
+  if (isMobile) {
+    await expect(page.locator(".page-navigation.page-navigation-bottom")).toHaveCSS("position", "sticky")
+    const assistantInset = await assistant.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      return { top: rect.top, right: window.innerWidth - rect.right }
+    })
+    expect(assistantInset.top).toBeLessThan(20)
+    expect(assistantInset.right).toBeLessThan(20)
+  }
+})
+
 test("all interactive icons are Lucide, consistently stroked and accessibly labelled", async ({ page }) => {
   for (const route of internalRoutes) {
     await page.goto(route)

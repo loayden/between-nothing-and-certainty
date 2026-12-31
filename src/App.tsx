@@ -31,6 +31,7 @@ import {
   Search,
   Send,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Star,
   TrendingUp,
@@ -877,7 +878,7 @@ export default function App() {
         </button>
       )}
 
-      <KnowledgeAssistant onOpenChapter={openChapter} onOpenSection={openSection} onOpenHit={openSearchHit} />
+      <KnowledgeAssistant compact={view === "reader"} onOpenChapter={openChapter} onOpenSection={openSection} onOpenHit={openSearchHit} />
 
       {searchOpen && (
         <SearchDialog
@@ -1640,8 +1641,25 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   const [audioOpen, setAudioOpen] = useState(false)
   const [activeAudioKey, setActiveAudioKey] = useState<string | null>(null)
   const [turnDirection, setTurnDirection] = useState<"next" | "previous">("next")
-  const pointerStart = useRef<{ x: number; y: number; pageTop: number; pageBottom: number } | null>(null)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [readerNavVisible, setReaderNavVisible] = useState(false)
+  const lastScrollY = useRef(0)
+  const pointerStart = useRef<{ x: number; y: number } | null>(null)
   const restorePageFocus = useRef(false)
+  useEffect(() => {
+    lastScrollY.current = window.scrollY
+    const onScroll = () => {
+      const current = window.scrollY
+      const delta = current - lastScrollY.current
+      if (Math.abs(delta) >= 8) {
+        if (current < 36 || delta < 0) setReaderNavVisible(current >= 36)
+        else setReaderNavVisible(false)
+      }
+      lastScrollY.current = current
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
   useEffect(() => {
     if (!restorePageFocus.current) return
     restorePageFocus.current = false
@@ -1689,8 +1707,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
       pointerStart.current = null
       return
     }
-    const rect = event.currentTarget.getBoundingClientRect()
-    pointerStart.current = { x: event.clientX, y: event.clientY, pageTop: rect.top, pageBottom: rect.bottom }
+    pointerStart.current = { x: event.clientX, y: event.clientY }
   }
   const onPointerUp = (event: React.PointerEvent<HTMLElement>) => {
     const start = pointerStart.current
@@ -1702,30 +1719,23 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
       navigatePage(deltaX < 0 ? "next" : "previous")
       return
     }
-    if (Math.abs(deltaY) < 76 || Math.abs(deltaY) < Math.abs(deltaX) * 1.3) return
-    const nearPageBottom = start.pageBottom <= window.innerHeight + 12 && start.y >= Math.min(start.pageBottom, window.innerHeight) - 96
-    const nearPageTop = start.pageTop >= 130 && start.y <= start.pageTop + 90
-    if (deltaY < 0 && nearPageBottom) navigatePage("next", true)
-    if (deltaY > 0 && nearPageTop) navigatePage("previous", true)
   }
   const onTrackpad = (event: React.WheelEvent<HTMLElement>) => {
     if (window.getSelection()?.toString()) return
     if (Math.abs(event.deltaX) > 28 && Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.35) {
       navigatePage(event.deltaX < 0 ? "next" : "previous")
-      return
     }
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (event.deltaY > 35 && rect.bottom <= window.innerHeight + 5) navigatePage("next", true)
-    if (event.deltaY < -35 && rect.top >= 145) navigatePage("previous", true)
   }
   return (
-    <main id="main-content" tabIndex={-1} className="reader-shell" data-theme={theme} dir="rtl">
+    <main id="main-content" tabIndex={-1} className={`reader-shell ${readerNavVisible ? "reader-nav-visible" : "reader-nav-hidden"} ${toolsOpen ? "reader-tools-open" : ""}`} data-theme={theme} dir="rtl">
       <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
       {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+      {!readerNavVisible && <button type="button" className="reader-nav-reveal" aria-label="إظهار شريط التنقل" onClick={() => setReaderNavVisible(true)}><ChevronDown size={14} aria-hidden="true" /></button>}
       <div className="reader-progress-track" aria-label={`تقدم الفصل ${Math.round(progress * 100)} بالمئة`}><span style={{ width: `${progress * 100}%` }} /></div>
       <div className={`reader-layout ${tocOpen ? "toc-is-open" : ""}`}>
+        {tocOpen && <button type="button" className="reader-toc-backdrop" aria-label="إغلاق خلفية الفهرس" onClick={() => setTocOpen(false)} />}
         <aside className="reader-sidebar" aria-label="فهرس الفصول">
-          <div className="sidebar-topline"><span>مسار الكتاب</span><button type="button" className="sidebar-search" aria-label="بحث" onClick={onSearch}><Search size={15} aria-hidden="true" /></button></div>
+          <div className="sidebar-topline"><span>مسار الكتاب</span><button type="button" className="sidebar-search" aria-label="بحث" onClick={onSearch}><Search size={15} aria-hidden="true" /></button><button type="button" className="sidebar-close" aria-label="إغلاق فهرس الفصول" onClick={() => setTocOpen(false)}><X size={16} aria-hidden="true" /></button></div>
           <div className="sidebar-special-group"><span>مداخل الكتاب</span>{frontMatter.map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "current" : ""} onClick={() => onOpenSection(section)}>{section.title}</button>)}</div>
           <div className="sidebar-stage-title"><span>{formatNumber(activeStage.id)}</span><div><small>{activeSection ? "موضع في المخطوط" : "المرحلة الحالية"}</small><strong>{activeStage.title}</strong></div></div>
           <div className="sidebar-chapters">
@@ -1749,13 +1759,14 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
 
         <section className={`reader-main ${audioOpen ? "audio-open" : ""}`}>
           <div className="reader-mobile-tools">
-            <button type="button" onClick={() => setTocOpen(!tocOpen)}><BookOpenText size={16} aria-hidden="true" /> الفهرس</button>
-            <button type="button" onClick={onSearch}><Search size={16} aria-hidden="true" /> بحث</button>
+            <button type="button" aria-label="فتح فهرس الفصول" aria-expanded={tocOpen} onClick={() => setTocOpen(!tocOpen)}><BookOpenText size={16} aria-hidden="true" /> <span>الفهرس</span></button>
+            <button type="button" aria-label="بحث في الكتاب" onClick={onSearch}><Search size={16} aria-hidden="true" /> <span>بحث</span></button>
             <button type="button" onClick={() => onReadingMode(readingMode === "page" ? "continuous" : "page")} aria-pressed={readingMode === "continuous"}>{readingMode === "page" ? "متصل" : "صفحة"}</button>
+            <button type="button" className="reader-tools-toggle" aria-expanded={toolsOpen} aria-controls="reader-tools-panel" onClick={() => setToolsOpen((value) => !value)}><SlidersHorizontal size={15} aria-hidden="true" /><span>{toolsOpen ? "إخفاء الأدوات" : "أدوات القراءة"}</span></button>
             <span className="reader-mobile-progress" aria-hidden="true">ص {currentPage} · {Math.round(progress * 100)}٪</span>
           </div>
           <p className="reader-swipe-hint" role="note"><span aria-hidden="true">↔</span> اسحب أفقيًا لتقليب الصفحة · التمرير العمودي طبيعي للقراءة</p>
-          <div className="reading-toolbar" aria-label="أدوات القراءة">
+          <div id="reader-tools-panel" className="reading-toolbar" aria-label="أدوات القراءة" aria-hidden={!toolsOpen} inert={!toolsOpen}>
             <div className="toolbar-group font-tools" aria-label="حجم الخط">
               <button type="button" onClick={() => onFontChange(-1)} disabled={fontSize <= 18} aria-label="تصغير الخط"><Minus size={15} aria-hidden="true" /></button>
               <span>حجم الخط</span>

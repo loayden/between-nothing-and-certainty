@@ -69,7 +69,7 @@ test("checkout and confirmation fit the requested phone, tablet, and desktop wid
   }
 })
 
-test("mobile page swipes and page-edge vertical gestures move through the book", async ({ page }, testInfo) => {
+test("mobile horizontal swipes turn pages while vertical gestures remain reading scroll", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "touch navigation is checked in the mobile project")
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة مجانًا" }).click()
@@ -82,15 +82,7 @@ test("mobile page swipes and page-edge vertical gestures move through the book",
   await bookPage.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 3, clientX: 200, clientY: 250 })
   await expect(bookPage).toHaveAttribute("data-page-number", "18")
 
-  await page.evaluate(() => {
-    const element = document.querySelector<HTMLElement>(".book-page")!
-    window.scrollTo({ top: element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 1, behavior: "instant" })
-  })
-  const startY = await page.evaluate(() => {
-    const rect = document.querySelector<HTMLElement>(".book-page")!.getBoundingClientRect()
-    return Math.min(window.innerHeight - 45, rect.bottom - 30)
-  })
-  await bookPage.dispatchEvent("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: startY })
-  await bookPage.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: startY - 110 })
-  await expect(bookPage).toHaveAttribute("data-page-number", "19")
+  await bookPage.dispatchEvent("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: 520 })
+  await bookPage.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 2, clientX: 200, clientY: 410 })
+  await expect(bookPage).toHaveAttribute("data-page-number", "18")
 })

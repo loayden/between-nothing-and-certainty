@@ -63,10 +63,11 @@ function suggestionsForQuestion(question: ReaderQuestion): AssistantSuggestion[]
   return relatedQuestions(question, 3).map((related) => ({ label: related.question, query: related.question }))
 }
 
-export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: {
+export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit, compact = false }: {
   onOpenChapter: (chapter: Chapter) => void
   onOpenSection: (section: BookSection) => void
   onOpenHit: (hit: SearchHit) => void
+  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -197,9 +198,9 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit }: 
 
   return (
     <>
-      <button ref={fabRef} type="button" className="assistant-fab" aria-label={open ? "إغلاق مساعد المصادر" : "افتح مساعد المصادر"} aria-expanded={open} aria-controls="knowledge-assistant-panel" onClick={() => setOpen((value) => !value)}>
-        {open ? <X size={19} aria-hidden="true" /> : <Bot size={19} aria-hidden="true" />}
-        <span>اسأل المنصة</span>
+      <button ref={fabRef} type="button" className={`assistant-fab ${compact ? "assistant-fab-compact" : ""}`} aria-label={open ? "إغلاق مساعد المصادر" : "افتح مساعد المصادر"} aria-expanded={open} aria-controls="knowledge-assistant-panel" onClick={() => setOpen((value) => !value)}>
+        {open ? <X size={compact ? 17 : 19} aria-hidden="true" /> : <Bot size={compact ? 17 : 19} aria-hidden="true" />}
+        {!compact && <span>اسأل المنصة</span>}
       </button>
       {open && (
         <section id="knowledge-assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-label="مساعد المصادر" dir="rtl">
