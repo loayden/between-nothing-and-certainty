@@ -1,4 +1,5 @@
 import { backMatter, chapters, frontMatter, stageOpenings, stageSupplements, type BookSection, type Chapter } from "./book"
+import { normalizeArabicSearch, queryTokens, scoreSearch, searchCoverage } from "./search"
 
 export type ManuscriptPage = { number: number; text: string }
 export type ManuscriptDocument = { source: string; pageCount: number; pages: ManuscriptPage[] }
@@ -11,6 +12,8 @@ export type ReadingBlock = {
 const pageChunkModules = import.meta.glob<ManuscriptDocument>("./page-chunks/pages-*.json")
 let manuscriptPromise: Promise<ManuscriptDocument> | undefined
 let manifestPromise: Promise<{ source: string; pageCount: number; chunkSize: number }> | undefined
+const bookSearchIndex = new WeakMap<ManuscriptDocument, Map<number, ReadingBlock[]>>()
+const normalizedSearchBlocks = new WeakMap<ReadingBlock, string>()
 
 function loadManifest() {
   manifestPromise ??= import("./page-chunks/manifest.json").then((module) => module.default).catch((error) => {
@@ -46,6 +49,12 @@ export function loadPageRange(startPage: number, endPage: number) {
 
 export function loadPageRanges(ranges: Array<[number, number]>) {
   return loadChunksForRanges(ranges)
+}
+
+export const manuscriptChunkLoaders = pageChunkModules
+
+export function preloadManuscriptManifest() {
+  return loadManifest()
 }
 
 export function loadManuscript() {
@@ -211,8 +220,10 @@ export function estimateMinutes(text: string) {
 export type SearchHit = { title: string; page: number; blockIndex: number; excerpt: string; query: string; chapter?: Chapter; section?: BookSection }
 
 export function searchBook(document: ManuscriptDocument, query: string): SearchHit[] {
-  const term = normalizeSearchText(query)
+  const term = normalizeArabicSearch(query)
   if (term.length < 2) return []
+  const tokens = queryTokens(query)
+  const pageIndex = getBookSearchIndex(document)
   const chapterTargets = chapters.map((chapter) => ({ title: chapter.title, startPage: chapter.startPage, endPage: chapter.endPage, chapter }))
   const sectionTargets = [...frontMatter, ...stageOpenings, ...stageSupplements, ...backMatter].map((section) => ({
     title: section.title,
@@ -222,42 +233,81 @@ export function searchBook(document: ManuscriptDocument, query: string): SearchH
   }))
   const targets = [...sectionTargets, ...chapterTargets].sort((a, b) => a.startPage - b.startPage)
   const hits = targets.flatMap((target) => {
-    const blocks = getPageBlocks(document, target.startPage, target.endPage)
-    const blockIndex = blocks.findIndex((block) => findSearchIndex(normalizeSearchText(block.text), term) >= 0)
-    if (blockIndex < 0) return []
-    const block = blocks[blockIndex]
-    const source = normalizeSearchText(block.text)
-    const index = findSearchIndex(source, term)
-    const start = Math.max(0, index - 70)
-    const end = Math.min(source.length, index + term.length + 115)
-    return [{
-      title: target.title,
-      page: block.page,
-      blockIndex,
-      query,
-      excerpt: source.slice(start, end).replace(/\s+/g, " ").trim(),
-      ...( "chapter" in target ? { chapter: target.chapter } : {}),
-      ...( "section" in target ? { section: target.section } : {}),
-    }]
+    const blocks = Array.from({ length: target.endPage - target.startPage + 1 }, (_, offset) => pageIndex.get(target.startPage + offset) ?? []).flat()
+    const minimumCoverage = tokens.length > 1 ? .5 : .45
+    const rawTitleScore = scoreSearch(query, target.title)
+    const titleScore = searchCoverage(query, target.title) >= minimumCoverage ? rawTitleScore : 0
+    const rankedBlocks = blocks.map((block, blockIndex) => {
+      const source = normalizedSearchBlocks.get(block) ?? normalizeArabicSearch(block.text)
+      normalizedSearchBlocks.set(block, source)
+      const rawBodyScore = scoreSearch(query, source)
+      const bodyScore = searchCoverage(query, source) >= minimumCoverage ? rawBodyScore : 0
+      if (!bodyScore && !titleScore) return null
+      const index = findSearchIndex(source, term, tokens)
+      const anchor = index >= 0 ? index : 0
+      const start = Math.max(0, anchor - 72)
+      const end = Math.min(source.length, Math.max(anchor + term.length, anchor + 1) + 118)
+      return {
+        title: target.title,
+        page: block.page,
+        blockIndex,
+        query,
+        score: bodyScore + titleScore * 1.8,
+        excerpt: source.slice(start, end).replace(/\s+/g, " ").trim(),
+        ...( "chapter" in target ? { chapter: target.chapter } : {}),
+        ...( "section" in target ? { section: target.section } : {}),
+      }
+    }).filter((hit): hit is NonNullable<typeof hit> => hit !== null)
+      .sort((a, b) => b.score - a.score || a.page - b.page)
+    return rankedBlocks.slice(0, titleScore ? 1 : 2)
   })
-  return hits.slice(0, 50)
+  return hits.sort((a, b) => b.score - a.score || a.page - b.page).slice(0, 50)
 }
 
-function normalizeSearchText(value: string) {
-  return value.normalize("NFKC")
-    .replace(/[\u0000\u200e\u200f\u202a-\u202e\ufeff]/g, "")
-    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/(^|[\sو])اال/gu, "$1الا")
-    .replace(/ى/g, "ي")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase("ar")
+function getBookSearchIndex(document: ManuscriptDocument) {
+  let index = bookSearchIndex.get(document)
+  if (!index) {
+    index = new Map(document.pages.map((page) => [page.number, blocksForPage(page)]))
+    bookSearchIndex.set(document, index)
+  }
+  return index
 }
 
-function findSearchIndex(source: string, term: string) {
+function findSearchIndex(source: string, term: string, tokens: string[]) {
   const exact = source.indexOf(term)
   if (exact >= 0) return exact
-  const flexible = Array.from(term).map((character) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*")
-  return new RegExp(flexible, "u").exec(source)?.index ?? -1
+  const phraseTokens = term.split(/\s+/u).filter(Boolean)
+  if (phraseTokens.length > 1) {
+    const flexible = phraseTokens.map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")
+    const match = new RegExp(flexible, "u").exec(source)
+    if (match) return match.index
+  }
+  const positions = tokens.map((token) => source.indexOf(token)).filter((index) => index >= 0)
+  if (positions.length) return Math.min(...positions)
+  const wordMatches = /[\p{L}\p{N}]+/gu
+  for (const match of source.matchAll(wordMatches)) {
+    if (match.index !== undefined && tokens.some((token) => token.length >= 4 && isOneEditAway(token, match[0]))) return match.index
+  }
+  return -1
+}
+
+function isOneEditAway(left: string, right: string) {
+  if (Math.abs(left.length - right.length) > 1) return false
+  let leftIndex = 0
+  let rightIndex = 0
+  let edits = 0
+  while (leftIndex < left.length && rightIndex < right.length) {
+    if (left[leftIndex] === right[rightIndex]) {
+      leftIndex += 1
+      rightIndex += 1
+      continue
+    }
+    edits += 1
+    if (edits > 1) return false
+    if (left.length > right.length) leftIndex += 1
+    else if (right.length > left.length) rightIndex += 1
+    else { leftIndex += 1; rightIndex += 1 }
+  }
+  if (leftIndex < left.length || rightIndex < right.length) edits += 1
+  return edits === 1
 }

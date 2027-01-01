@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   Bookmark,
   BookmarkCheck,
   BookOpen,
@@ -42,6 +41,7 @@ import {
 import { backMatter, chapterGroups, chapters, frontMatter, getStageChapters, stageOpenings, stages, stageSupplements, type BookSection, type Chapter, type Stage } from "./content/book"
 import { estimateMinutes, getChapterBlocks, getPageBlocks, loadManuscript, loadPageRange, loadPageRanges, searchBook, type ManuscriptDocument, type ReadingBlock, type SearchHit } from "./content/reader"
 import { getChapterMedia } from "./content/chapter-media"
+import { getMiracleEntry, miracleCategories, miracleEntries, type MiracleEntry, type MiracleCategory } from "./content/miracles"
 import { ChapterVisual } from "./components/ChapterVisual"
 import { ArabicAudioPlayer } from "./components/ArabicAudioPlayer"
 import { KnowledgeAssistant } from "./components/KnowledgeAssistant"
@@ -49,9 +49,11 @@ import { answerTypeLabel, INTRUSIVE_CATEGORY, questionCategories, questionChapte
 import { searchQuestions } from "./content/search"
 import { dayKey, getDailyDiscovery, knowledgeCardShareText, knowledgeCards, knowledgeMapNodes, learningPaths, questionShareText, readingStreak, type KnowledgeCard } from "./content/discovery"
 import { INFO_PAGES, INFO_PAGES_LIST, infoSlugFromPath, supportWhatsApp, supportWhatsAppUrl, type InfoSlug } from "./content/site"
+import { useOfflineBook, type OfflineBook } from "./content/offline"
+import { OfflineHeroControl, OfflineReaderTile } from "./OfflineControls"
 
-type View = "opening" | "journey" | "reader" | "questions" | "checkout" | "confirmation" | "info" | "not-found"
-type ResolvedRoute = { view: View; infoSlug: InfoSlug | null }
+type View = "opening" | "journey" | "reader" | "questions" | "question-detail" | "miracles" | "miracle-detail" | "checkout" | "confirmation" | "info" | "not-found"
+type ResolvedRoute = { view: View; infoSlug: InfoSlug | null; miracleId?: string; questionId?: string }
 type Theme = "warm" | "paper" | "night"
 type ProgressState = { chapterId: string; ratio: number; page?: number; updatedAt: number }
 type ResumeRequest = { chapterId: string; ratio: number; page?: number }
@@ -76,6 +78,19 @@ function resolveRoute(pathname = window.location.pathname): ResolvedRoute {
   if (path === "/") return { view: "opening", infoSlug: null }
   if (path === "/journey") return { view: "journey", infoSlug: null }
   if (path === "/questions") return { view: "questions", infoSlug: null }
+  if (path.startsWith("/questions/")) {
+    const questionId = decodeURIComponent(path.slice("/questions/".length))
+    return readerQuestions.some((question) => question.id === questionId)
+      ? { view: "question-detail", infoSlug: null, questionId }
+      : { view: "not-found", infoSlug: null }
+  }
+  if (path === "/miracles") return { view: "miracles", infoSlug: null }
+  if (path.startsWith("/miracles/")) {
+    const miracleId = decodeURIComponent(path.slice("/miracles/".length))
+    return getMiracleEntry(miracleId)
+      ? { view: "miracle-detail", infoSlug: null, miracleId }
+      : { view: "not-found", infoSlug: null }
+  }
   if (path === "/checkout") return { view: "checkout", infoSlug: null }
   if (path === "/order-confirmation") return { view: "confirmation", infoSlug: null }
   const info = infoSlugFromPath(path)
@@ -242,7 +257,8 @@ export default function App() {
   const initialRoute = useRef<ResolvedRoute>(resolveRoute()).current
   const [view, setView] = useState<View>(() => initialRoute.view === "confirmation" ? "opening" : initialRoute.view)
   const [infoSlug, setInfoSlug] = useState<InfoSlug | null>(() => initialRoute.infoSlug)
-  const [questionFilter, setQuestionFilter] = useState<{ category: string; focusId: string | null; topic?: string; query?: string; view?: string; nonce: number }>(() => initialRoute.view === "questions" ? { ...questionFilterFromLocation(), nonce: 0 } : { category: "الكل", focusId: null, nonce: 0 })
+  const [miracleId, setMiracleId] = useState<string | null>(() => initialRoute.miracleId ?? null)
+  const [questionFilter, setQuestionFilter] = useState<{ category: string; focusId: string | null; topic?: string; query?: string; view?: string; nonce: number }>(() => initialRoute.view === "questions" || initialRoute.view === "question-detail" ? { ...questionFilterFromLocation(), focusId: initialRoute.questionId ?? questionFilterFromLocation().focusId, nonce: 0 } : { category: "الكل", focusId: null, nonce: 0 })
   const [chapterId, setChapterId] = useState("chapter-1")
   const [pageIndex, setPageIndex] = useState(0)
   const [activeSection, setActiveSection] = useState<BookSection | null>(null)
@@ -273,7 +289,7 @@ export default function App() {
   const [readQuestionIds, setReadQuestionIds] = useState<string[]>(() => loadStringList(readQuestionsKey))
   const [savedDiscoveries, setSavedDiscoveries] = useState<string[]>(() => loadStringList(savedDiscoveriesKey))
   const [visitDays, setVisitDays] = useState<string[]>(() => loadStringList(visitDaysKey))
-  const [showBackToTop, setShowBackToTop] = useState(false)
+  const offline = useOfflineBook()
   const [selection, setSelection] = useState("")
   const [searchMatch, setSearchMatch] = useState("")
   const articleRef = useRef<HTMLElement | null>(null)
@@ -361,10 +377,16 @@ export default function App() {
       ? "بين العدم واليقين — منصة معرفة إسلامية"
       : view === "journey"
         ? "الرحلة | بين العدم واليقين"
-        : view === "reader"
+      : view === "reader"
           ? `${activeSection?.title ?? chapter.title} | بين العدم واليقين`
-          : view === "questions"
-            ? "اسأل وابحث | بين العدم واليقين"
+            : view === "questions"
+              ? "الرد على الشبهات | بين العدم واليقين"
+              : view === "question-detail" && questionFilter.focusId
+                ? `${readerQuestions.find((question) => question.id === questionFilter.focusId)?.question ?? "سؤال وجواب"} | الرد على الشبهات`
+            : view === "miracles"
+              ? "معجزات القرآن | بين العدم واليقين"
+              : view === "miracle-detail" && miracleId
+                ? `${getMiracleEntry(miracleId)?.title ?? "معجزة قرآنية"} | معجزات القرآن`
             : view === "checkout"
               ? "طلب النسخة الورقية | بين العدم واليقين"
               : view === "confirmation"
@@ -376,7 +398,7 @@ export default function App() {
     pageDocument.title = pageTitle
     const description = view === "info" && infoSlug
       ? INFO_PAGES[infoSlug].intro
-      : view === "questions"
+      : view === "questions" || view === "question-detail"
         ? "أسئلة وأجوبة موثقة المصدر في العقيدة والشكوك والقرآن والأديان والوساوس، مع إحالة إلى مواضعها في الكتاب."
         : view === "reader"
           ? "اقرأ كتاب بين العدم واليقين كاملًا مجانًا مع البحث والعلامات والوضع الليلي."
@@ -414,8 +436,6 @@ export default function App() {
   useEffect(() => {
     const onScroll = () => {
       documentRootStyle("--scene-drift", `${Math.min(window.scrollY * 0.13, 92)}px`)
-      const nextVisible = window.scrollY > 520
-      setShowBackToTop((current) => current === nextVisible ? current : nextVisible)
     }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
@@ -584,8 +604,9 @@ export default function App() {
       }
       setView(route.view)
       setInfoSlug(route.infoSlug)
-      if (route.view === "questions") {
-        setQuestionFilter((current) => ({ ...questionFilterFromLocation(), nonce: current.nonce + 1 }))
+      setMiracleId(route.miracleId ?? null)
+      if (route.view === "questions" || route.view === "question-detail") {
+        setQuestionFilter((current) => ({ ...questionFilterFromLocation(), focusId: route.questionId ?? questionFilterFromLocation().focusId, nonce: current.nonce + 1 }))
       }
       if (route.view !== "reader") window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
     }
@@ -623,9 +644,17 @@ export default function App() {
   }
 
   function openQuestions(category = "الكل", focusId: string | null = null, options: { topic?: string; query?: string; view?: string } = {}) {
-    pushPath(options.query ? `/questions?q=${encodeURIComponent(options.query)}` : "/questions")
+    pushPath(options.query ? `/questions?q=${encodeURIComponent(options.query)}` : focusId ? `/questions/${focusId}` : "/questions")
     setQuestionFilter({ category, focusId, topic: options.topic, query: options.query, view: options.view, nonce: questionFilter.nonce + 1 })
     setView("questions")
+    setMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+  }
+
+  function openMiracle(entry: MiracleEntry) {
+    pushPath(`/miracles/${entry.id}`)
+    setMiracleId(entry.id)
+    setView("miracle-detail")
     setMenuOpen(false)
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
   }
@@ -733,6 +762,7 @@ export default function App() {
           onOpenChapter={openChapter}
           savedDiscoveries={savedDiscoveries}
           onToggleDiscovery={toggleSavedDiscovery}
+          offline={offline}
         />
       )}
 
@@ -812,10 +842,11 @@ export default function App() {
           setMenuOpen={setMenuOpen}
           tocOpen={tocOpen}
           setTocOpen={setTocOpen}
+          offline={offline}
         />
       )}
 
-      {view === "questions" && (
+      {(view === "questions" || view === "question-detail") && (
         <QuestionLibrary
           key={questionFilter.nonce}
           initialCategory={questionFilter.category}
@@ -837,6 +868,23 @@ export default function App() {
           readQuestionIds={readQuestionIds}
           onToggleSavedQuestion={toggleSavedQuestion}
           onMarkQuestionRead={markQuestionRead}
+        />
+      )}
+
+      {(view === "miracles" || view === "miracle-detail") && (
+        <MiraclesPage
+          entry={view === "miracle-detail" && miracleId ? getMiracleEntry(miracleId) : null}
+          onOpen={openMiracle}
+          onOpenChapter={openChapter}
+          onHome={goHome}
+          onJourney={openJourney}
+          onRead={() => openChapter(savedChapter ?? chapters[0], savedChapter ? progress?.ratio ?? 0 : 0)}
+          onQuestions={() => openQuestions()}
+          onSearch={navigateSearch}
+          onPurchase={openPurchase}
+          onInfo={openInfo}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
         />
       )}
 
@@ -872,12 +920,6 @@ export default function App() {
       {view === "checkout" && <CheckoutPage onBack={closeCheckout} onCreated={orderCreated} />}
 
       {view === "confirmation" && orderConfirmation && <OrderConfirmationPage order={orderConfirmation} onRead={() => { window.history.replaceState(null, "", "/"); openChapter(chapters[0]) }} onJourney={openJourney} />}
-
-      {showBackToTop && (
-        <button type="button" className="back-to-top" aria-label="العودة إلى أعلى الصفحة" onClick={() => window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })}>
-          <ArrowUp size={18} aria-hidden="true" />
-        </button>
-      )}
 
       <KnowledgeAssistant compact={view === "reader"} onOpenChapter={openChapter} onOpenSection={openSection} onOpenHit={openSearchHit} />
 
@@ -918,7 +960,7 @@ export default function App() {
   )
 }
 
-function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo, onOpenCategory, onOpenTopic, onOpenQuestion, onOpenChapter, savedDiscoveries, onToggleDiscovery }: {
+function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo, onOpenCategory, onOpenTopic, onOpenQuestion, onOpenChapter, savedDiscoveries, onToggleDiscovery, offline }: {
   onStart: () => void
   onJourney: () => void
   onSearch: (query?: string) => void
@@ -931,6 +973,7 @@ function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo
   onOpenChapter: (chapter: Chapter) => void
   savedDiscoveries: string[]
   onToggleDiscovery: (id: string) => void
+  offline: OfflineBook
 }) {
   const [heroQuery, setHeroQuery] = useState("")
   const [cardFeedback, setCardFeedback] = useState<string | null>(null)
@@ -1011,7 +1054,9 @@ function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo
             <a className="opening-download" href={pdfDownloadUrl} download="بين-العدم-واليقين.pdf"><Download size={15} aria-hidden="true" /> تنزيل الكتاب كاملًا مجانًا</a>
             <button className="opening-purchase" type="button" onClick={onPurchase}>اطلب النسخة الورقية <span>٩٩٩ ج.م</span></button>
             <button className="opening-purchase" type="button" onClick={onQuestions}>تصفّح مكتبة الأسئلة</button>
+            <a className="opening-purchase" href="/miracles"><Sparkles size={14} aria-hidden="true" /> معجزات القرآن</a>
           </div>
+          <OfflineHeroControl offline={offline} />
           <div className="opening-signature"><span>لؤي الدين</span><span className="signature-dot" /><span>الطبعة الأولى · ٢٠٢٧</span></div>
         </div>
         <button className="journey-peek" type="button" onClick={onJourney}>
@@ -1026,7 +1071,8 @@ function Opening({ onStart, onJourney, onSearch, onPurchase, onQuestions, onInfo
           <p className="section-kicker"><span className="kicker-rule" /> مساحة معرفة إسلامية</p>
           <h2 id="platform-discovery-title">سؤال صعب يستحق<br /><em>إجابة واضحة.</em></h2>
           <p>استكشف أسئلة العقيدة والشكوك والقرآن والأديان والأسئلة الصعبة والوساوس، بإجابات مرتبطة بمواضعها من الكتاب والملحق.</p>
-          <button type="button" onClick={onQuestions}>ماذا لو سألت؟ <ArrowLeft size={15} aria-hidden="true" /></button>
+          <button type="button" onClick={onQuestions}>الرد على الشبهات <ArrowLeft size={15} aria-hidden="true" /></button>
+          <a className="home-miracles-link" href="/miracles"><Sparkles size={15} aria-hidden="true" /> استكشف معجزات القرآن</a>
         </div>
         <div className="platform-category-grid" aria-label="أبواب مكتبة الأسئلة">
           {questionCategories.map((item) => {
@@ -1283,7 +1329,7 @@ function PlatformFooter({ onHome, onJourney, onRead, onQuestions, onSearch, onIn
 }
 
 function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onMenu, onInfo, menuOpen = false }: {
-  active?: "journey" | "reader" | "questions" | "about"; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void; onInfo: (slug: InfoSlug) => void; menuOpen?: boolean
+  active?: "journey" | "reader" | "questions" | "miracles" | "about"; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onMenu: () => void; onInfo: (slug: InfoSlug) => void; menuOpen?: boolean
 }) {
   return (
     <header className="site-nav" dir="rtl">
@@ -1291,7 +1337,13 @@ function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onP
         <span>بين العدم واليقين</span>
       </button>
       <nav className="desktop-nav" aria-label="التنقل الرئيسي">
-        <button type="button" className={active === "questions" ? "active" : ""} aria-current={active === "questions" ? "page" : undefined} onClick={onQuestions}>اسأل وابحث</button>
+        <details className={`desktop-discover ${active === "questions" || active === "miracles" ? "active" : ""}`}>
+          <summary>استكشف <ChevronDown size={13} aria-hidden="true" /></summary>
+          <div>
+            <a href="/questions" aria-current={active === "questions" ? "page" : undefined} onClick={(event) => handleRouteClick(event, onQuestions)}>الرد على الشبهات</a>
+            <a href="/miracles" aria-current={active === "miracles" ? "page" : undefined}>معجزات القرآن</a>
+          </div>
+        </details>
         <button type="button" className={active === "journey" ? "active" : ""} aria-current={active === "journey" ? "page" : undefined} onClick={onJourney}>الرحلة</button>
         <button type="button" className={active === "reader" ? "active" : ""} aria-current={active === "reader" ? "page" : undefined} onClick={onRead}>الكتاب</button>
         <button type="button" className={active === "about" ? "active" : ""} aria-current={active === "about" ? "page" : undefined} onClick={() => onInfo("about")}>عن المنصة</button>
@@ -1302,6 +1354,130 @@ function SiteNav({ active, onHome, onJourney, onRead, onQuestions, onSearch, onP
         <button type="button" className="mobile-menu-trigger" onClick={onMenu} aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"} aria-expanded={menuOpen} aria-controls="mobile-navigation">{menuOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}</button>
       </div>
     </header>
+  )
+}
+
+function MiraclesPage({ entry, onOpen, onOpenChapter, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo, menuOpen, setMenuOpen }: {
+  entry: MiracleEntry | null
+  onOpen: (entry: MiracleEntry) => void
+  onOpenChapter: (chapter: Chapter) => void
+  onHome: () => void
+  onJourney: () => void
+  onRead: () => void
+  onQuestions: () => void
+  onSearch: () => void
+  onPurchase: () => void
+  onInfo: (slug: InfoSlug) => void
+  menuOpen: boolean
+  setMenuOpen: (value: boolean) => void
+}) {
+  const [query, setQuery] = useState("")
+  const [category, setCategory] = useState<MiracleCategory>("الكل")
+  const [blocks, setBlocks] = useState<ReadingBlock[]>([])
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!entry) return
+    let active = true
+    setLoading(true)
+    setFailed(false)
+    loadPageRange(entry.chapter.startPage, entry.chapter.endPage)
+      .then((loaded) => {
+        if (active) setBlocks(getChapterBlocks(loaded, entry.chapter))
+      })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [entry?.id])
+
+  const normalizedQuery = query.trim().toLocaleLowerCase("ar")
+  const filteredEntries = miracleEntries.filter((item) =>
+    (category === "الكل" || item.category === category)
+    && (!normalizedQuery || `${item.title} ${item.category} ${item.evidenceLabel}`.toLocaleLowerCase("ar").includes(normalizedQuery)),
+  )
+  const allVerses = blocks.flatMap((block, index) => {
+    if (block.type !== "verse") return []
+    const preceding = blocks[index - 1]?.text ?? ""
+    const reference = preceding.length < 70 && /[·٠-٩0-9]/u.test(preceding) ? preceding : ""
+    const context = blocks.slice(Math.max(0, index - 3), index + 1).map((item) => item.text).join(" ").toLocaleLowerCase("ar")
+    const focused = entry?.focusTerms?.some((term) => context.includes(term))
+    return [{ text: block.text, reference, page: block.page, focused }]
+  })
+  const focusedVerses = entry?.focusTerms ? allVerses.filter((verse) => verse.focused) : allVerses
+  const verses = focusedVerses.length ? focusedVerses : allVerses
+  const focusedExcerpt = entry?.focusTerms
+    ? blocks.find((block) => block.type === "paragraph" && entry.focusTerms!.some((term) => block.text.toLocaleLowerCase("ar").includes(term)))?.text
+    : undefined
+  const related = entry
+    ? miracleEntries.filter((item) => item.id !== entry.id && item.category === entry.category).slice(0, 4)
+    : []
+  const dailyIndex = Math.floor(Date.now() / 86_400_000) % miracleEntries.length
+
+  return (
+    <main id="main-content" tabIndex={-1} className="miracles-page" dir="rtl">
+      <SiteNav active="miracles" onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
+      {menuOpen && <MobileMenu active="miracles" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={onRead} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
+
+      {!entry ? (
+        <div className="miracles-shell">
+          <header className="miracles-hero">
+            <span className="section-kicker"><Sparkles size={14} aria-hidden="true" /> مكتبة موضوعية من فصول الكتاب</span>
+            <h1>معجزات القرآن <em>وآياته.</em></h1>
+            <p>استكشف الموضوعات التي أفرد لها الكتاب فصولًا، من آيات الكون والإنسان إلى العدد والبيان والتاريخ. كل بطاقة تقود إلى نقاش الكتاب نفسه ومراجعه؛ دون إضافة ادعاءات من خارج النص.</p>
+            <div className="miracles-hero-actions">
+              <a href={`/miracles/${miracleEntries[dailyIndex].id}`} onClick={(event) => handleRouteClick(event, () => onOpen(miracleEntries[dailyIndex]))}><Sparkles size={16} aria-hidden="true" /> اكتشف موضوعًا</a>
+              <span>{toArabicDigits(miracleEntries.length)} موضوعًا موصولًا بفصول الكتاب</span>
+            </div>
+          </header>
+          <section className="miracles-library" aria-label="موضوعات القرآن في الكتاب">
+            <div className="miracles-library-head">
+              <div><span className="section-kicker">من الفهرس إلى الدليل</span><h2>اختر بابًا <em>للتأمل.</em></h2></div>
+              <label className="miracles-search"><Search size={17} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="ابحث عن موضوع أو إشارة…" aria-label="ابحث في موضوعات القرآن" /></label>
+            </div>
+            <div className="miracle-category-list" role="group" aria-label="تصفية موضوعات القرآن">
+              {miracleCategories.map((item) => <button type="button" key={item} className={category === item ? "active" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
+            </div>
+            <p className="miracle-result-count" role="status">{toArabicDigits(filteredEntries.length)} موضوعًا في هذا العرض</p>
+            {filteredEntries.length ? (
+              <div className="miracle-card-grid">
+                {filteredEntries.map((item, index) => (
+                  <a className="miracle-card" href={`/miracles/${item.id}`} key={item.id} onClick={(event) => handleRouteClick(event, () => onOpen(item))}>
+                    <span className="miracle-card-index">{formatNumber(index + 1)}</span>
+                    <span className="miracle-card-content"><small>{item.category} · {item.evidenceLabel}</small><strong>{item.title}</strong><span>الفصل {formatNumber(item.chapter.number)} · الصفحة {toArabicDigits(item.chapter.startPage)}</span></span>
+                    <ArrowLeft size={17} aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            ) : <div className="miracles-empty"><Search size={20} aria-hidden="true" /><p>لم نعثر على موضوع بهذه الصياغة.</p><button type="button" onClick={() => { setQuery(""); setCategory("الكل") }}>عرض كل الموضوعات</button></div>}
+          </section>
+          <section className="miracles-method-note"><BookOpen size={19} aria-hidden="true" /><p><strong>منهج المكتبة</strong> كل موضوع هنا مرتبط بفصل موجود في الكتاب. الاقتباسات والآيات والمراجع في صفحة الموضوع مأخوذة من نص الفصل، وأي نقاش علمي يُعرض بوصفه طرح الكتاب لا بوصفه إجماعًا علميًا مستقلًا.</p></section>
+        </div>
+      ) : (
+        <article className="miracle-detail-shell">
+          <nav className="miracle-breadcrumbs" aria-label="مسار التنقل"><a href="/miracles">معجزات القرآن</a><span aria-hidden="true">/</span><span>{entry.category}</span></nav>
+          <header className="miracle-detail-hero">
+            <span className="section-kicker">{entry.category} · الفصل {formatNumber(entry.chapter.number)}</span>
+            <h1>{entry.title}</h1>
+            {entry.chapter.subject && <p className="miracle-detail-subject">{entry.chapter.subject}</p>}
+            <p>نقرأ هذا الموضوع من موضعه في الكتاب، مع إظهار الآيات التي يوردها الفصل ونصه الأصلي حتى يستطيع القارئ التحقق والمتابعة في سياقها.</p>
+            <div className="miracle-detail-actions">
+              <button type="button" onClick={() => onOpenChapter(entry.chapter)}><BookOpen size={16} aria-hidden="true" /> افتح الفصل في القارئ</button>
+              <span>ص {toArabicDigits(entry.chapter.startPage)}–{toArabicDigits(entry.chapter.endPage)}</span>
+            </div>
+          </header>
+          <div className="miracle-detail-grid">
+            <section className="miracle-content-column">
+              <section className="miracle-source-intro"><span className="section-kicker">كما يعرضه الكتاب</span><h2>موضع الفكرة <em>في الرحلة.</em></h2>{loading ? <p role="status">نحمّل صفحات الفصل…</p> : failed ? <p role="alert">تعذّر تحميل نص الفصل. <button type="button" onClick={() => { setFailed(false); setLoading(true); loadPageRange(entry.chapter.startPage, entry.chapter.endPage).then((loaded) => setBlocks(getChapterBlocks(loaded, entry.chapter))).catch(() => setFailed(true)).finally(() => setLoading(false)) }}>أعد المحاولة</button></p> : <p>{focusedExcerpt ? getExcerpt([{ type: "paragraph", text: focusedExcerpt, page: entry.chapter.startPage }], 520) : getExcerpt(blocks, 520) || `يعرض الفصل «${entry.title}» موضوعه ضمن ${entry.category}، ويمكن قراءة النص الأصلي ومراجعه أدناه.`}</p>}</section>
+              {verses.length > 0 && <section className="miracle-verses"><span className="section-kicker">النصوص القرآنية الواردة في الفصل</span><h2>الآية في <em>سياقها.</em></h2>{verses.map((verse, index) => <blockquote key={`${verse.page}-${index}`}><p>{verse.text}</p><footer>{verse.reference || "من نص الفصل"} · ص {toArabicDigits(verse.page)}</footer></blockquote>)}</section>}
+              {!loading && !failed && <details className="miracle-original-text"><summary><BookOpenText size={17} aria-hidden="true" /> قراءة نص الفصل كاملًا من المخطوط <ChevronDown size={16} aria-hidden="true" /></summary><div>{blocks.map((block, index) => block.type === "verse" ? <blockquote key={`${block.page}-${index}`}><p>{block.text}</p><small>ص {toArabicDigits(block.page)}</small></blockquote> : block.type === "heading" ? <h3 key={`${block.page}-${index}`}>{block.text.replace(/^✦\s*/u, "")}</h3> : <p key={`${block.page}-${index}`} className={block.type === "sources" ? "miracle-source-heading" : ""}>{block.text}</p>)}</div></details>}
+              {related.length > 0 && <section className="miracle-related"><h2>تابع التأمل <em>في الباب نفسه.</em></h2><div>{related.map((item) => <a href={`/miracles/${item.id}`} key={item.id} onClick={(event) => handleRouteClick(event, () => onOpen(item))}><span>{item.evidenceLabel}</span><strong>{item.title}</strong><ArrowLeft size={15} aria-hidden="true" /></a>)}</div></section>}
+            </section>
+            <aside className="miracle-context-card"><span className="section-kicker">صلة بالكتاب</span><strong>المرحلة {formatNumber(entry.chapter.stageId)}</strong><p>{stages[entry.chapter.stageId - 1]?.title}</p><hr /><span>الفصل الأصلي</span><strong>{entry.chapter.title}</strong><button type="button" onClick={() => onOpenChapter(entry.chapter)}>انتقل إلى القراءة <ArrowLeft size={14} aria-hidden="true" /></button><a href={`/questions?q=${encodeURIComponent(entry.chapter.subject ?? entry.category)}`}><MessageSquarePlus size={15} aria-hidden="true" /> ابحث عن أسئلة مرتبطة</a></aside>
+          </div>
+        </article>
+      )}
+    </main>
   )
 }
 
@@ -1616,7 +1792,7 @@ function PurchaseSection({ onPurchase, onRead }: { onPurchase: () => void; onRea
   )
 }
 
-function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, searchMatch, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, readingMode, onReadingMode, lineHeight, onLineHeight, readingWidth, onReadingWidth, onQuestions, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, onInfo, menuOpen, setMenuOpen, tocOpen, setTocOpen }: {
+function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, previousChapter, nextChapter, chapters: allChapters, bookmarks, highlights, searchMatch, fontSize, theme, progress, pageIndex, onPageChange, history, document: manuscript, loadingError, onOpen, onOpenSection, onBookmark, onFontChange, readingMode, onReadingMode, lineHeight, onLineHeight, readingWidth, onReadingWidth, onQuestions, onTheme, onSearch, onPurchase, onHome, onJourney, onCaptureSelection, onSource, onRemoveHighlight, onRetry, onInfo, menuOpen, setMenuOpen, tocOpen, setTocOpen, offline }: {
   chapter: Chapter; activeSection: BookSection | null; articleRef: React.RefObject<HTMLElement | null>; stage: Stage; blocks: ReadingBlock[]; wordCount: number; previousChapter?: Chapter; nextChapter?: Chapter; chapters: Chapter[]
   bookmarks: ReadingBookmark[]; highlights: string[]; searchMatch: string; fontSize: number; theme: Theme; progress: number; history: string[]; document: ManuscriptDocument | null; loadingError: boolean
   pageIndex: number; onPageChange: (index: number) => void
@@ -1624,6 +1800,7 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   onSearch: () => void; onPurchase: () => void; onHome: () => void; onJourney: () => void; onCaptureSelection: () => void; onSource: (page: number) => void
   onRemoveHighlight: (value: string) => void; onRetry: () => void; onInfo: (slug: InfoSlug) => void
   menuOpen: boolean; setMenuOpen: (value: boolean) => void; tocOpen: boolean; setTocOpen: (value: boolean) => void
+  offline: OfflineBook
 }) {
   const historyChapters = history.map((id) => allChapters.find((item) => item.id === id)).filter((item): item is Chapter => Boolean(item)).slice(0, 4)
   const allStageChapters = getStageChapters(stage.id)
@@ -1643,9 +1820,14 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
   const [activeAudioKey, setActiveAudioKey] = useState<string | null>(null)
   const [turnDirection, setTurnDirection] = useState<"next" | "previous">("next")
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [readerNavVisible, setReaderNavVisible] = useState(false)
+  const tocPanelRef = useRef<HTMLElement>(null)
+  const tocCloseRef = useRef<HTMLButtonElement>(null)
+  const tocTriggerRef = useRef<HTMLButtonElement>(null)
   const lastScrollY = useRef(0)
   const pointerStart = useRef<{ x: number; y: number } | null>(null)
+  const wheelGesture = useRef({ value: 0, time: 0 })
   const restorePageFocus = useRef(false)
   useEffect(() => {
     lastScrollY.current = window.scrollY
@@ -1661,6 +1843,37 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
+  useEffect(() => {
+    if (!tocOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    tocCloseRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        setTocOpen(false)
+        return
+      }
+      if (event.key !== "Tab") return
+      const focusable = tocPanelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], summary, [tabindex]:not([tabindex='-1'])")
+      if (!focusable?.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      document.body.style.overflow = previousOverflow
+      window.setTimeout(() => tocTriggerRef.current?.focus(), 0)
+    }
+  }, [tocOpen, setTocOpen])
   useEffect(() => {
     if (!restorePageFocus.current) return
     restorePageFocus.current = false
@@ -1717,26 +1930,37 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
     const deltaX = event.clientX - start.x
     const deltaY = event.clientY - start.y
     if (Math.abs(deltaX) >= 58 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
-      navigatePage(deltaX < 0 ? "next" : "previous")
+      navigatePage(deltaX > 0 ? "next" : "previous")
       return
     }
   }
   const onTrackpad = (event: React.WheelEvent<HTMLElement>) => {
     if (window.getSelection()?.toString()) return
-    if (Math.abs(event.deltaX) > 28 && Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.35) {
-      navigatePage(event.deltaX < 0 ? "next" : "previous")
+    const scale = event.deltaMode === 1 ? 33 : 1
+    const deltaX = event.deltaX * scale
+    const deltaY = event.deltaY * scale
+    if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.35) {
+      wheelGesture.current = { value: 0, time: 0 }
+      return
+    }
+    const now = Date.now()
+    if (now - wheelGesture.current.time > 180) wheelGesture.current.value = 0
+    wheelGesture.current = { value: wheelGesture.current.value + deltaX, time: now }
+    if (Math.abs(wheelGesture.current.value) >= 60) {
+      const accumulated = wheelGesture.current.value
+      wheelGesture.current = { value: 0, time: now }
+      navigatePage(accumulated < 0 ? "next" : "previous")
     }
   }
   return (
     <main id="main-content" tabIndex={-1} className={`reader-shell ${readerNavVisible ? "reader-nav-visible" : "reader-nav-hidden"} ${toolsOpen ? "reader-tools-open" : ""}`} data-theme={theme} dir="rtl">
       <SiteNav active="reader" onHome={onHome} onJourney={onJourney} onRead={() => window.scrollTo({ top: 0, behavior: "smooth" })} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} onMenu={() => setMenuOpen(!menuOpen)} menuOpen={menuOpen} />
       {menuOpen && <MobileMenu active="reader" onClose={() => setMenuOpen(false)} onHome={onHome} onJourney={onJourney} onRead={() => setMenuOpen(false)} onQuestions={onQuestions} onSearch={onSearch} onPurchase={onPurchase} onInfo={onInfo} />}
-      {!readerNavVisible && <button type="button" className="reader-nav-reveal" aria-label="إظهار شريط التنقل" onClick={() => setReaderNavVisible(true)}><ChevronDown size={14} aria-hidden="true" /></button>}
       <div className="reader-progress-track" aria-label={`تقدم الفصل ${Math.round(progress * 100)} بالمئة`}><span style={{ width: `${progress * 100}%` }} /></div>
       <div className={`reader-layout ${tocOpen ? "toc-is-open" : ""}`}>
         {tocOpen && <button type="button" className="reader-toc-backdrop" aria-label="إغلاق خلفية الفهرس" onClick={() => setTocOpen(false)} />}
-        <aside className="reader-sidebar" aria-label="فهرس الفصول">
-          <div className="sidebar-topline"><span>مسار الكتاب</span><button type="button" className="sidebar-search" aria-label="بحث" onClick={onSearch}><Search size={15} aria-hidden="true" /></button><button type="button" className="sidebar-close" aria-label="إغلاق فهرس الفصول" onClick={() => setTocOpen(false)}><X size={16} aria-hidden="true" /></button></div>
+        <aside id="reader-chapter-index" ref={tocPanelRef} className="reader-sidebar" role={tocOpen ? "dialog" : undefined} aria-modal={tocOpen || undefined} aria-labelledby="reader-toc-title" aria-hidden={!tocOpen} inert={!tocOpen}>
+          <div className="sidebar-topline"><span id="reader-toc-title">مسار الكتاب</span><button type="button" className="sidebar-search" aria-label="بحث" onClick={onSearch}><Search size={15} aria-hidden="true" /></button><button ref={tocCloseRef} type="button" className="sidebar-close" aria-label="إغلاق فهرس الفصول" onClick={() => setTocOpen(false)}><X size={16} aria-hidden="true" /></button></div>
           <div className="sidebar-special-group"><span>مداخل الكتاب</span>{frontMatter.map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "current" : ""} onClick={() => onOpenSection(section)}>{section.title}</button>)}</div>
           <div className="sidebar-stage-title"><span>{formatNumber(activeStage.id)}</span><div><small>{activeSection ? "موضع في المخطوط" : "المرحلة الحالية"}</small><strong>{activeStage.title}</strong></div></div>
           <div className="sidebar-chapters">
@@ -1759,14 +1983,20 @@ function Reader({ chapter, activeSection, articleRef, stage, blocks, wordCount, 
         </aside>
 
         <section className={`reader-main ${audioOpen ? "audio-open" : ""}`}>
-          <div className="reader-mobile-tools">
-            <button type="button" aria-label="فتح فهرس الفصول" aria-expanded={tocOpen} onClick={() => setTocOpen(!tocOpen)}><BookOpenText size={16} aria-hidden="true" /> <span>الفهرس</span></button>
-            <button type="button" aria-label="بحث في الكتاب" onClick={onSearch}><Search size={16} aria-hidden="true" /> <span>بحث</span></button>
-            <button type="button" className="reader-mode-toggle" aria-label={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} title={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} onClick={() => onReadingMode(readingMode === "page" ? "continuous" : "page")} aria-pressed={readingMode === "continuous"}><BookOpen size={15} aria-hidden="true" /><span>{readingMode === "page" ? "متصل" : "صفحات"}</span></button>
-            <button type="button" className="reader-tools-toggle" aria-label={toolsOpen ? "إخفاء أدوات القراءة" : "إظهار أدوات القراءة"} aria-expanded={toolsOpen} aria-controls="reader-tools-panel" onClick={() => setToolsOpen((value) => !value)}><SlidersHorizontal size={15} aria-hidden="true" /><span>أدوات</span></button>
-            <span className="reader-mobile-progress" role="progressbar" aria-label={`تقدم القراءة داخل الفصل: ${Math.round(progress * 100)} بالمئة`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} title={`الصفحة ${currentPage} — تقدم الفصل ${Math.round(progress * 100)} بالمئة`} style={{ "--reader-progress": `${Math.round(progress * 100)}%` } as React.CSSProperties}>ص {currentPage} · {Math.round(progress * 100)}٪</span>
+          <div className="reader-mobile-tools" onKeyDown={(event) => { if (event.key === "Escape" && mobilePanelOpen) setMobilePanelOpen(false) }}>
+            <div className="reader-mobile-bar">
+              <button type="button" className="reader-mobile-menu-button" aria-label={mobilePanelOpen ? "إغلاق أدوات القراءة السريعة" : "فتح أدوات القراءة السريعة"} aria-expanded={mobilePanelOpen} aria-controls="reader-mobile-panel" onClick={() => setMobilePanelOpen((value) => !value)}><SlidersHorizontal size={16} aria-hidden="true" /><span>أدوات</span><ChevronDown className={`reader-mobile-chevron${mobilePanelOpen ? " is-open" : ""}`} size={15} aria-hidden="true" /></button>
+              <span className="reader-mobile-progress" role="progressbar" aria-label={`تقدم القراءة داخل الفصل: الصفحة ${currentPage} من ${endPage}، ${Math.round(progress * 100)} بالمئة`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} title={`الصفحة ${currentPage} من ${endPage} — تقدم الفصل ${Math.round(progress * 100)} بالمئة`} style={{ "--reader-progress": `${Math.round(progress * 100)}%` } as React.CSSProperties}><span className="reader-mobile-progress-page">ص {currentPage} / {endPage}</span><strong>{Math.round(progress * 100)}٪</strong></span>
+            </div>
+            <section id="reader-mobile-panel" className={`reader-mobile-panel${mobilePanelOpen ? " is-open" : ""}`} aria-label="أدوات القراءة السريعة" aria-hidden={!mobilePanelOpen} inert={!mobilePanelOpen}>
+              <button ref={tocTriggerRef} type="button" aria-label="فتح فهرس الفصول" aria-expanded={tocOpen} aria-controls="reader-chapter-index" onClick={() => setTocOpen(!tocOpen)}><BookOpenText size={20} aria-hidden="true" /><span>الفهرس</span></button>
+              <button type="button" aria-label="بحث في الكتاب" onClick={() => { setMobilePanelOpen(false); onSearch() }}><Search size={20} aria-hidden="true" /><span>بحث</span></button>
+              <button type="button" className="reader-mode-toggle" aria-label={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} title={readingMode === "page" ? "التحويل إلى القراءة المتصلة" : "التحويل إلى عرض الصفحات"} onClick={() => onReadingMode(readingMode === "page" ? "continuous" : "page")} aria-pressed={readingMode === "continuous"}><BookOpen size={20} aria-hidden="true" /><span>{readingMode === "page" ? "متصل" : "صفحات"}</span></button>
+              <button type="button" className="reader-tools-toggle" aria-label={toolsOpen ? "إخفاء أدوات القراءة" : "إظهار أدوات القراءة"} aria-expanded={toolsOpen} aria-controls="reader-tools-panel" onClick={() => { setToolsOpen((value) => !value); setMobilePanelOpen(false) }}><SlidersHorizontal size={20} aria-hidden="true" /><span>أدوات القراءة</span></button>
+              <OfflineReaderTile offline={offline} />
+            </section>
           </div>
-          <p className="reader-swipe-hint" role="note"><span aria-hidden="true">↔</span> اسحب أفقيًا لتقليب الصفحة · التمرير العمودي طبيعي للقراءة</p>
+          <p className="reader-swipe-hint" role="note"><span aria-hidden="true">↔</span> اسحب يمينًا للصفحة التالية ويسارًا للسابقة · التمرير العمودي طبيعي للقراءة</p>
           <div id="reader-tools-panel" className="reading-toolbar" aria-label="أدوات القراءة" aria-hidden={!toolsOpen} inert={!toolsOpen}>
             <div className="toolbar-group font-tools" aria-label="حجم الخط">
               <button type="button" onClick={() => onFontChange(-1)} disabled={fontSize <= 18} aria-label="تصغير الخط"><Minus size={15} aria-hidden="true" /></button>
@@ -2403,12 +2633,12 @@ function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSecti
         <nav className="breadcrumbs" aria-label="مسار التنقل">
           <a href="/" onClick={(event) => handleRouteClick(event, onHome)}>الرئيسية</a>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">اسأل وابحث</span>
+          <span aria-current="page">الرد على الشبهات</span>
         </nav>
         <section className="questions-hero">
-          <p className="section-kicker"><span className="kicker-rule" /> رفيق الرحلة</p>
-          <h1>ماذا لو <em>سألت؟</em></h1>
-          <p>أسئلة تبحث عن اليقين — مساحة مرافقة للكتاب، تُعيد ترتيب الأسئلة التي قد تخطر للقارئ وتربط كل إجابة بموضعها في الرحلة. الإجابات المنشورة خلاصات تحيل إلى الفصول والملحق، ولا تُنشئ نصوصًا دينية جديدة.</p>
+          <p className="section-kicker"><span className="kicker-rule" /> أسئلة صعبة، وإجابات موصولة بمصادرها</p>
+          <h1>الرد على <em>الشبهات.</em></h1>
+          <p>مكتبة أسئلة ترافق رحلة الكتاب: نعرض الاعتراض بجدية، ونرتب الجواب، ونحيل إلى الفصول والملحق حيث يمكن مراجعة أصل النقاش. هذه خلاصات تعليمية وليست فتاوى شخصية.</p>
           <div className="questions-hero-actions">
             <button type="button" onClick={onRead}>عد إلى القراءة <ArrowLeft size={15} aria-hidden="true" /></button>
             <button type="button" onClick={() => onSearch()}>ابحث في المصادر <Search size={15} aria-hidden="true" /></button>
@@ -2642,7 +2872,7 @@ function QuestionLibrary({ onHome, onJourney, onRead, onOpenChapter, onOpenSecti
 }
 
 function MobileMenu({ active, onClose, onHome, onJourney, onRead, onQuestions, onSearch, onPurchase, onInfo }: {
-  active?: "journey" | "reader" | "questions" | "about"
+  active?: "journey" | "reader" | "questions" | "miracles" | "about"
   onClose: () => void; onHome: () => void; onJourney: () => void; onRead: () => void; onQuestions: () => void; onSearch: () => void; onPurchase: () => void; onInfo: (slug: InfoSlug) => void
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -2690,7 +2920,8 @@ function MobileMenu({ active, onClose, onHome, onJourney, onRead, onQuestions, o
         <button type="button" onClick={go(onHome)}><House size={17} aria-hidden="true" /><span>الرئيسية</span></button>
         <button type="button" className={active === "journey" ? "active" : ""} aria-current={active === "journey" ? "page" : undefined} onClick={go(onJourney)}><Compass size={17} aria-hidden="true" /><span>الرحلة</span></button>
         <button type="button" className={active === "reader" ? "active" : ""} aria-current={active === "reader" ? "page" : undefined} onClick={go(onRead)}><BookOpen size={17} aria-hidden="true" /><span>اقرأ الكتاب مجانًا</span></button>
-        <button type="button" className={active === "questions" ? "active" : ""} aria-current={active === "questions" ? "page" : undefined} onClick={go(onQuestions)}><MessageSquarePlus size={17} aria-hidden="true" /><span>ماذا لو سألت؟</span></button>
+        <button type="button" className={active === "questions" ? "active" : ""} aria-current={active === "questions" ? "page" : undefined} onClick={go(onQuestions)}><MessageSquarePlus size={17} aria-hidden="true" /><span>الرد على الشبهات</span></button>
+        <a className={active === "miracles" ? "active" : ""} aria-current={active === "miracles" ? "page" : undefined} href="/miracles"><Sparkles size={17} aria-hidden="true" /><span>معجزات القرآن</span></a>
       </nav>
       <p className="mobile-menu-label">وصول سريع</p>
       <div className="mobile-menu-shortcuts">

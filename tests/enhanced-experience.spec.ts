@@ -1,6 +1,11 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 const internalRoutes = ["/", "/questions", "/journey"]
+
+async function openReaderMobilePanel(page: Page) {
+  const trigger = page.locator(".reader-mobile-menu-button")
+  if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.click()
+}
 
 test("hero explains the platform and keeps the main entry points above the fold", async ({ page }) => {
   await page.goto("/")
@@ -299,7 +304,7 @@ test("journey dashboard reflects saved progress and links back into the journey"
   await expect(page.locator(".questions-list .question-card")).toContainText("لماذا يوجد شيء بدل لا شيء؟")
 })
 
-test("mobile pages scroll vertically with native rails, useful sticky controls and back-to-top", async ({ page, isMobile }) => {
+test("mobile pages scroll vertically with native rails and useful sticky controls", async ({ page, isMobile }) => {
   test.skip(!isMobile, "mobile ergonomics test runs on the mobile project")
 
   await page.goto("/")
@@ -314,10 +319,6 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   await page.mouse.move(195, 500)
   await page.mouse.wheel(0, 1500)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(700)
-  const backToTop = page.locator(".back-to-top")
-  await expect(backToTop).toBeVisible()
-  await backToTop.click()
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(20)
 
   await page.locator(".home-paths").scrollIntoViewIfNeeded()
   const rail = await page.locator(".home-paths-rail").evaluate((element) => ({
@@ -340,7 +341,6 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
   const questionsWidth = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(questionsWidth).toBeLessThanOrEqual(0)
-  await expect(page.locator(".back-to-top")).toBeVisible()
 
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
@@ -348,6 +348,9 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   await expect(page.locator(".reader-swipe-hint")).toBeVisible()
   await expect(page.locator(".reader-mobile-progress")).toBeVisible()
   await expect(page.getByRole("progressbar", { name: /تقدم القراءة داخل الفصل/u })).toHaveAttribute("aria-valuenow", "0")
+  await expect(page.locator(".reader-mobile-progress")).toContainText(/ص \d+ \/ \d+/u)
+  await expect(page.locator(".reader-mobile-progress strong")).toHaveText("0٪")
+  await openReaderMobilePanel(page)
   await expect(page.getByRole("button", { name: "التحويل إلى القراءة المتصلة" })).toBeVisible()
   const bookTouchAction = await page.locator(".book-page").first().evaluate((element) => getComputedStyle(element).touchAction)
   expect(bookTouchAction).toContain("pan-y")
@@ -364,13 +367,12 @@ test("mobile pages scroll vertically with native rails, useful sticky controls a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
-test("reader hides global navigation, reveals it on demand and keeps reading tools quiet", async ({ page, isMobile }) => {
+test("reader auto-hides navigation by scroll direction and keeps reading tools quiet", async ({ page, isMobile }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   const readerNav = page.locator(".reader-shell")
-  const revealNav = page.getByRole("button", { name: "إظهار شريط التنقل" })
   await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
-  await expect(revealNav).toBeVisible()
+  await expect(page.getByRole("button", { name: "إظهار شريط التنقل" })).toHaveCount(0)
   await expect(page.locator(".reading-toolbar")).toHaveAttribute("aria-hidden", "true")
   await expect(page.locator(".reader-tools-toggle")).toHaveAttribute("aria-expanded", "false")
   await expect(page.locator(".reader-sidebar")).not.toHaveClass(/toc-is-open/)
@@ -387,9 +389,12 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   expect(assistantBox!.width).toBeLessThanOrEqual(44)
   if (isMobile) expect(assistantBox!.width).toBeGreaterThanOrEqual(40)
 
-  await revealNav.click()
-  await expect(readerNav).toHaveClass(/reader-nav-visible/)
   await expect(page.locator(".reader-shell > .site-nav")).toHaveCSS("position", "fixed")
+  await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }))
+  await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
+  await expect(page.getByRole("button", { name: "إظهار شريط التنقل" })).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }))
+  await expect(readerNav).toHaveClass(/reader-nav-visible/)
   if (isMobile) {
     const headerBottom = await page.locator(".reader-shell > .site-nav").evaluate((element) => element.getBoundingClientRect().bottom)
     const toolsTop = await page.locator(".reader-mobile-tools").evaluate((element) => element.getBoundingClientRect().top)
@@ -398,9 +403,9 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   }
   await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }))
   await expect(readerNav).not.toHaveClass(/reader-nav-visible/)
-  await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }))
-  await expect(readerNav).toHaveClass(/reader-nav-visible/)
+  await page.waitForTimeout(300)
 
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await expect(page.locator(".reading-toolbar")).toHaveAttribute("aria-hidden", "false")
   await expect(page.getByRole("button", { name: "تكبير الخط" })).toBeVisible()
@@ -413,37 +418,34 @@ test("reader hides global navigation, reveals it on demand and keeps reading too
   await page.getByRole("button", { name: "إغلاق المساعد" }).click()
   await expect(page.getByRole("dialog", { name: "مساعد المصادر" })).toHaveCount(0)
 
+  await openReaderMobilePanel(page)
   await page.getByRole("button", { name: "فتح فهرس الفصول" }).click()
   await expect(page.locator(".reader-layout")).toHaveClass(/toc-is-open/)
+  const tocDialog = page.getByRole("dialog", { name: "مسار الكتاب" })
+  await expect(tocDialog).toBeVisible()
+  await expect(tocDialog.getByRole("button", { name: "إغلاق فهرس الفصول" })).toBeFocused()
   await expect(page.getByRole("button", { name: "إغلاق فهرس الفصول" })).toBeVisible()
-  await page.getByRole("button", { name: "إغلاق فهرس الفصول" }).click()
+  await page.keyboard.press("Escape")
   await expect(page.locator(".reader-layout")).not.toHaveClass(/toc-is-open/)
+  await expect(page.getByRole("button", { name: "فتح فهرس الفصول" })).toBeFocused()
 
   if (isMobile) {
     await expect(page.locator(".page-navigation.page-navigation-bottom")).toHaveCSS("position", "sticky")
     expect(assistantBox!.height).toBeGreaterThanOrEqual(40)
-    const assistantInset = await assistant.evaluate((element) => {
+    const assistantPlacement = await assistant.evaluate((element) => {
       const rect = element.getBoundingClientRect()
-      return { top: rect.top, right: window.innerWidth - rect.right }
+      const menuRect = document.querySelector(".reader-mobile-menu-button")!.getBoundingClientRect()
+      const toolsRect = document.querySelector(".reader-mobile-tools")!.getBoundingClientRect()
+      return {
+        gapToMenu: Math.abs(menuRect.left - rect.right),
+        topGap: Math.abs(rect.top - toolsRect.top),
+      }
     })
-    if (await readerNav.evaluate((element) => element.classList.contains("reader-nav-visible"))) {
-      expect(assistantInset.top).toBeGreaterThanOrEqual(64)
-      expect(assistantInset.top).toBeLessThan(100)
-    } else {
-      expect(assistantInset.top).toBeLessThan(20)
-    }
-    expect(assistantInset.right).toBeLessThan(20)
+    expect(assistantPlacement.gapToMenu).toBeLessThan(20)
+    expect(assistantPlacement.topGap).toBeLessThan(16)
 
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }))
-    const backToTop = page.locator(".back-to-top")
     const previousPage = page.locator(".page-navigation.page-navigation-bottom").getByRole("button", { name: "الصفحة السابقة" })
-    await expect(backToTop).toBeVisible()
-    const overlap = await page.evaluate(() => {
-      const top = document.querySelector<HTMLElement>(".back-to-top")!.getBoundingClientRect()
-      const previous = document.querySelector<HTMLElement>(".page-navigation-bottom button[aria-label='الصفحة السابقة']")!.getBoundingClientRect()
-      return top.left < previous.right && top.right > previous.left && top.top < previous.bottom && top.bottom > previous.top
-    })
-    expect(overlap, "back-to-top must not cover the sticky previous-page arrow").toBe(false)
     await expect(previousPage).toBeVisible()
   }
 })

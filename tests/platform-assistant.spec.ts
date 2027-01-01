@@ -67,12 +67,21 @@ test("hero search opens a prefilled combined search and question results open ex
   await expect(dialog.getByText("من مكتبة الأسئلة المنشورة")).toBeVisible()
   await questionResult.click()
 
-  await expect(page).toHaveURL(/\/questions$/u)
+  await expect(page).toHaveURL(/\/questions\/faith-whispers$/u)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   const focusedCard = page.locator(".question-card.open")
   await expect(focusedCard).toContainText("ماذا أفعل مع وساوس العقيدة؟")
   await expect(focusedCard.locator(".question-trigger")).toHaveAttribute("aria-expanded", "true")
   await expect(focusedCard).toContainText("يفرّق الملحق بين الشك الصادق")
+})
+
+test("an individual doubt opens from its own shareable question route", async ({ page }) => {
+  await page.goto("/questions/faith-whispers")
+  await expect(page).toHaveTitle(/ماذا أفعل مع وساوس العقيدة/u)
+  const focusedCard = page.locator(".question-card.open")
+  await expect(focusedCard).toContainText("ماذا أفعل مع وساوس العقيدة؟")
+  await expect(focusedCard.locator(".question-trigger")).toHaveAttribute("aria-expanded", "true")
+  await expect(focusedCard).toContainText("ليست تشخيصًا طبيًا")
 })
 
 test("combined search normalizes Arabic and returns both published answers and manuscript results", async ({ page }) => {
@@ -91,14 +100,39 @@ test("combined search normalizes Arabic and returns both published answers and m
   await expect(dialog.locator(".search-question-result").filter({ hasText: "الفيزياء" }).first()).toBeVisible()
   await expect(dialog.locator(".search-result").first()).toBeVisible()
 
+  await input.fill("الفيزيا")
+  await expect(dialog.locator(".search-question-result").first()).toContainText("الفيزياء", { timeout: 10_000 })
+  await expect(dialog.locator(".search-result").first()).toBeVisible()
+
   await input.fill("كشمش مقرمش بالفضاء")
   await expect(dialog.getByText("لم تظهر نتائج لهذه العبارة.")).toBeVisible({ timeout: 10_000 })
 })
 
+test("Quran topic library is searchable, filtered and grounded in individual manuscript chapters", async ({ page }) => {
+  await page.goto("/miracles")
+  await expect(page).toHaveTitle(/معجزات القرآن/u)
+  await expect(page.getByRole("heading", { name: /معجزات القرآن/u })).toBeVisible()
+  await expect(page.locator(".miracle-card")).toHaveCount(29)
+
+  await page.getByRole("button", { name: "العدد والبيان" }).click()
+  await expect(page.locator(".miracle-card")).toHaveCount(4)
+  await page.getByRole("searchbox", { name: "ابحث في موضوعات القرآن" }).fill("الباحثون")
+  await expect(page.locator(".miracle-card")).toHaveCount(1)
+  await page.locator(".miracle-card").click()
+
+  await expect(page).toHaveURL(/\/miracles\/chapter-60$/u)
+  await expect(page.locator(".miracle-detail-hero h1")).toContainText("العدد")
+  await expect(page.getByRole("button", { name: "افتح الفصل في القارئ" })).toBeVisible()
+  await page.locator(".miracle-original-text summary").click()
+  await expect(page.locator(".miracle-original-text[open]")).toBeVisible()
+  await page.getByRole("button", { name: "افتح الفصل في القارئ" }).click()
+  await expect(page.locator("#reader-article h1")).toContainText("العدد")
+})
+
 test("question library exposes six categories, source detail and appendix links", async ({ page }) => {
   await page.goto("/questions")
-  await expect(page.getByRole("heading", { name: "ماذا لو سألت؟" })).toBeVisible()
-  await expect(page.locator(".breadcrumbs")).toContainText("اسأل وابحث")
+  await expect(page.getByRole("heading", { name: "الرد على الشبهات." })).toBeVisible()
+  await expect(page.locator(".breadcrumbs")).toContainText("الرد على الشبهات")
   await expect(page.locator(".question-categories button")).toHaveCount(7)
   for (const name of categoryNames) {
     await expect(page.locator(".question-categories")).toContainText(name)
@@ -189,7 +223,7 @@ test("navigation and mobile menu link to platform pages and close on Escape", as
     await expect(menu.getByRole("button", { name: "إغلاق القائمة" })).toBeFocused()
     await page.keyboard.press("Shift+Tab")
     await expect(menu.getByRole("button", { name: "تواصل معنا" })).toBeFocused()
-    await expect(menu.getByRole("button", { name: "ماذا لو سألت؟" })).toBeVisible()
+    await expect(menu.getByRole("button", { name: "الرد على الشبهات" })).toBeVisible()
     await expect(menu.getByRole("button", { name: "المصادر والمنهجية" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(menu).toHaveCount(0)
@@ -200,10 +234,11 @@ test("navigation and mobile menu link to platform pages and close on Escape", as
     await expect(page).toHaveURL(/\/about$/u)
     await expect(page.locator("#mobile-navigation")).toHaveCount(0)
   } else {
-    await expect(page.locator(".desktop-nav")).toContainText("اسأل وابحث")
+    await expect(page.locator(".desktop-nav")).toContainText("الرد على الشبهات")
     await expect(page.locator(".desktop-nav")).toContainText("الرحلة")
     await expect(page.locator(".desktop-nav")).toContainText("الكتاب")
-    await page.locator(".desktop-nav").getByRole("button", { name: "اسأل وابحث" }).click()
+    await page.locator(".desktop-nav .desktop-discover > summary").click()
+    await page.locator(".desktop-nav").getByRole("link", { name: "الرد على الشبهات" }).click()
     await expect(page).toHaveURL(/\/questions$/u)
     await page.locator(".desktop-nav").getByRole("button", { name: "عن المنصة" }).click()
     await expect(page).toHaveURL(/\/about$/u)

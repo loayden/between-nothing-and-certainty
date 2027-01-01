@@ -1,9 +1,14 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import { existsSync, mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { chapterMedia } from "../src/content/chapter-media"
 
 mkdirSync("output/playwright", { recursive: true })
+
+async function openReaderMobilePanel(page: Page) {
+  const trigger = page.locator(".reader-mobile-menu-button")
+  if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.click()
+}
 
 test("all 70 chapters have a sourced local photograph", async () => {
   expect(chapterMedia).toHaveLength(70)
@@ -94,6 +99,7 @@ test("Arabic device reading supports playback controls and never speaks with an 
   })
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "استمع إلى هذا الفصل" }).click()
   for (const width of [360, 375, 390, 430]) {
@@ -130,6 +136,7 @@ test("Arabic audio reports when the device has no Arabic voice", async ({ page }
   })
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "استمع إلى هذا الفصل" }).click()
   await expect(page.getByText("لا يتوفر صوت عربي محلي على هذا الجهاز. لن نستخدم صوتًا بلغة أخرى.")).toBeVisible()
@@ -149,7 +156,8 @@ test("real photographs load in the universe and embryology chapters", async ({ p
   await expect(page.locator(".chapter-video-link")).toContainText("NASA Scientific Visualization Studio")
   if (testInfo.project.name === "desktop-chromium") await page.screenshot({ path: "output/playwright/11-universe-photo-chapter.png", fullPage: false })
 
-  await page.locator(".reader-mobile-tools button").nth(1).click()
+  await openReaderMobilePanel(page)
+  await page.locator(".reader-mobile-panel").getByRole("button", { name: "بحث في الكتاب" }).click()
   await page.getByRole("searchbox").fill("قبل أن ترى النور")
   await page.locator(".search-result").filter({ hasText: "قبل أن ترى النور" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("قبل أن ترى النور")
@@ -175,6 +183,7 @@ test("opens the manuscript and keeps reading controls functional", async ({ page
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).not.toContainText("الإنسان الذي خرج من الغابة")
   if (testInfo.project.name === "desktop-chromium") await page.screenshot({ path: "output/playwright/06-chapter-reading-desktop.png", fullPage: false })
 
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   await expect(page.getByRole("button", { name: "محفوظ" })).toBeVisible()
@@ -209,12 +218,14 @@ test("opens the manuscript and keeps reading controls functional", async ({ page
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "19")
   await page.getByRole("button", { name: /الفصل التالي/ }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("سلسلة الأسباب: ماذا تقول الفيزياء عن البداية؟")
+  await openReaderMobilePanel(page)
   await page.getByRole("button", { name: "فتح فهرس الفصول" }).click()
   await expect(page.locator(".sidebar-history")).toContainText("الإنسان الذي خرج من الغابة")
   await page.getByRole("button", { name: "إغلاق فهرس الفصول" }).click()
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).toHaveText(/^قبل أن أسأل الفلاسفة/u)
   await expect(page.locator("#reader-article .manuscript-paragraph").first()).not.toContainText("سلسلة الأسباب")
-  await page.locator(".reader-mobile-tools button").nth(1).click()
+  await openReaderMobilePanel(page)
+  await page.locator(".reader-mobile-panel").getByRole("button", { name: "بحث في الكتاب" }).click()
   const search = page.getByRole("searchbox")
   await search.fill("الفيزياء")
   await expect(page.locator(".search-result").first()).toBeVisible()
@@ -258,6 +269,7 @@ test("bookmarks, highlights, settings, and history persist and can be removed", 
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   await page.getByRole("button", { name: "تكبير الخط" }).click()
@@ -279,6 +291,7 @@ test("bookmarks, highlights, settings, and history persist and can be removed", 
 
   await page.reload()
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await expect(page.getByRole("button", { name: "محفوظ" })).toBeVisible()
   await expect(page.locator(".reader-shell")).toHaveAttribute("data-theme", "night")
@@ -313,7 +326,8 @@ test("search finds content in the final manuscript chunk and reports empty resul
   await expect(page.locator("#reader-article h1")).toHaveText("الكون يتكلّم، والاختيار لك")
   await expect(page.locator(".chapter-meta")).toContainText("445–447")
 
-  await page.locator(".reader-mobile-tools button").nth(1).click()
+  await openReaderMobilePanel(page)
+  await page.locator(".reader-mobile-panel").getByRole("button", { name: "بحث في الكتاب" }).click()
   await page.getByRole("searchbox").fill("عبارةلاوجودلهاعلىالإطلاق")
   await expect(page.getByText("لم تظهر نتائج لهذه العبارة.")).toBeVisible({ timeout: 8_000 })
 })
@@ -400,6 +414,7 @@ test("reading remains usable when local storage is unavailable", async ({ page }
   await page.goto("/")
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "تكبير الخط" }).click()
   await expect(page.locator(".reading-body")).toHaveCSS("font-size", "23px")
@@ -437,13 +452,13 @@ test("page turning follows RTL keyboard and horizontal swipe directions", async 
   await page.keyboard.press("ArrowRight")
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "17")
   await page.locator(".book-page").evaluate((element) => {
-    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 280, clientY: 260 }))
-    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: 170, clientY: 263 }))
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 170, clientY: 260 }))
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: 280, clientY: 263 }))
   })
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "18")
   await page.locator(".book-page").evaluate((element) => {
-    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 170, clientY: 260 }))
-    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: 280, clientY: 263 }))
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 280, clientY: 260 }))
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: 170, clientY: 263 }))
   })
   await expect(page.locator(".book-page")).toHaveAttribute("data-page-number", "17")
   await bookPage.dispatchEvent("wheel", { deltaX: -82, deltaY: 0 })
@@ -488,8 +503,8 @@ test("the updated appendix is readable from the manuscript matter index", async 
 
 test("questions companion includes appendix questions and links back to the source", async ({ page }) => {
   await page.goto("/")
-  await page.getByRole("button", { name: "ماذا لو سألت؟" }).click()
-  await expect(page.getByRole("heading", { name: "ماذا لو سألت؟" })).toBeVisible()
+  await page.getByRole("button", { name: "الرد على الشبهات" }).click()
+  await expect(page.getByRole("heading", { name: "الرد على الشبهات." })).toBeVisible()
   await page.getByRole("button", { name: /ماذا أفعل مع وساوس العقيدة/ }).click()
   await expect(page.getByText(/يفرّق الملحق بين الشك الصادق/)).toBeVisible()
   await page.getByRole("button", { name: /افتح الملحق: ملحقات إضافية/ }).click()
@@ -501,11 +516,13 @@ test("continuous reading mode and exact bookmark records work together", async (
   await page.getByRole("button", { name: "ابدأ الرحلة" }).click()
   await expect(page.locator("#reader-article h1")).toHaveText("الإنسان الذي خرج من الغابة")
   await page.getByRole("button", { name: "الصفحة التالية" }).last().click()
+  await openReaderMobilePanel(page)
   await page.locator(".reader-tools-toggle").click()
   await page.getByRole("button", { name: "احفظ الموضع" }).click()
   const bookmark = await page.evaluate(() => JSON.parse(localStorage.getItem("between-bookmarks-v1") ?? "[]")[0])
   expect(bookmark.page).toBe(18)
   if (await page.locator(".reader-mobile-tools").isVisible()) {
+    await openReaderMobilePanel(page)
     await page.locator(".reader-mobile-tools").getByRole("button", { name: "متصل" }).click()
   } else {
     await page.locator(".reading-mode-tools").getByRole("button", { name: "متصل" }).click()
