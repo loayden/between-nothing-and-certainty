@@ -2,6 +2,7 @@
    Cache names must stay in sync with src/content/offline.ts (BOOK_CACHE). */
 const STATIC_CACHE = "between-static-v1";
 const BOOK_CACHE = "between-book-v1";
+const SITE_VERSION = "2";
 const APP_SHELL = ["/", "/index.html", "/site.webmanifest", "/favicon.svg", "/offline.html"];
 
 self.addEventListener("install", (event) => {
@@ -67,7 +68,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isBookChunk = url.pathname.includes("/page-chunks/") || url.pathname.includes("/assets/pages-");
+  const isBookChunk = url.pathname.includes("/page-chunks/") || url.pathname.includes("/assets/pages-") || url.pathname.startsWith("/downloads/");
   const isBookPhoto = url.pathname.startsWith("/assets/photos/");
   const isHashedAsset = url.pathname.startsWith("/assets/");
   const isDevModule = url.pathname.startsWith("/src/");

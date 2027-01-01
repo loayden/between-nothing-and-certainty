@@ -71,12 +71,28 @@ function getTokenCoverage(tokens: string[], words: string[]) {
   return tokens.reduce((sum, token) => sum + bestTokenMatch(token, words), 0) / tokens.length
 }
 
+const synonymGroups: Record<string, string[]> = {
+  "الحاد": ["ملحد"],
+  "ملحد": ["الحاد"],
+  "شكوك": ["شك"],
+  "شك": ["شكوك"],
+  "وسواس": ["وسوسه"],
+  "وسوسه": ["وسواس"],
+  "وجود": ["يوجد", "موجود"],
+  "يوجد": ["وجود"],
+  "موجود": ["وجود"],
+  "خالق": ["خلق"],
+  "خلق": ["خالق"],
+}
+
+const suffixStems = ["هما", "هنا", "هم", "هن", "ها", "كم", "نا", "ني", "تي", "ات", "ون", "ين", "ه", "ي", "ت"]
+
 function bestTokenMatch(queryToken: string, targetWords: string[]) {
   const variants = tokenVariants(queryToken)
   let best = 0
   for (const word of targetWords) {
     const targetVariants = tokenVariants(word)
-    if (variants.some((variant) => targetVariants.some((target) => target === variant || target.includes(variant)))) {
+    if (variants.some((variant) => targetVariants.some((target) => target === variant || (variant.length >= 4 && target.includes(variant))))) {
       best = 1
       break
     }
@@ -93,6 +109,12 @@ function tokenVariants(token: string) {
   }
   addDefiniteArticle(token)
   if (/^[وفبكل]/u.test(token) && token.length > 4) addDefiniteArticle(token.slice(1))
+  for (const synonym of synonymGroups[token] ?? []) variants.add(synonym)
+  for (const base of Array.from(variants)) {
+    for (const suffix of suffixStems) {
+      if (base.length > suffix.length + 2 && base.endsWith(suffix)) variants.add(base.slice(0, -suffix.length))
+    }
+  }
   return Array.from(variants)
 }
 
@@ -150,7 +172,9 @@ export function findBestQuestion(query: string, questions: ReaderQuestion[] = re
       const matched = tokens.filter((token) => bestTokenMatch(token, words) > 0).length
       const coverage = matched / tokens.length
       const exact = normalizedText.includes(normalizedQuery) ? 1 : 0
-      return { question, order, coverage, exact, score: scoreSearch(query, text) }
+      const titleWords = normalizeArabicSearch(question.question).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+      const titleCoverage = getTokenCoverage(tokens, titleWords)
+      return { question, order, coverage, exact, score: scoreSearch(query, text) + titleCoverage * 2 }
     })
     .filter((item) => item.score > 0 && (item.coverage >= 0.6 || item.exact === 1))
     .sort((a, b) => b.score - a.score || b.exact - a.exact || a.order - b.order)

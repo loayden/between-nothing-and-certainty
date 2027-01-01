@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, CloudOff, RefreshCw, Trash2, WifiOff } from "lucide-react"
+import { AlertCircle, CheckCircle2, CloudOff, Download, RefreshCw, Trash2, WifiOff } from "lucide-react"
 import type { OfflineBook } from "./content/offline"
 
 function OfflineBanners({ offline }: { offline: OfflineBook }) {
@@ -25,6 +25,20 @@ export function OfflineHeroControl({ offline }: { offline: OfflineBook }) {
   return (
     <div className="offline-control" dir="rtl">
       <OfflineBanners offline={offline} />
+      {offline.showInstall && (
+        <div className="offline-install" role="status">
+          <Download size={15} aria-hidden="true" />
+          {offline.isIos && !offline.installed ? (
+            <span>للتثبيت على آيفون: «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».</span>
+          ) : (
+            <>
+              <span>ثبّت التطبيق على جهازك للوصول السريع والقراءة دون اتصال.</span>
+              <button type="button" className="offline-install-button" onClick={() => void offline.promptInstall()}>تثبيت</button>
+            </>
+          )}
+          <button type="button" className="offline-install-dismiss" onClick={offline.dismissInstall} aria-label="لاحقًا">لاحقًا</button>
+        </div>
+      )}
       {offline.phase === "idle" && (
         <button type="button" className="offline-download-button" onClick={() => void offline.download()} aria-label="القراءة بدون إنترنت">
           <CloudOff size={17} aria-hidden="true" />
@@ -44,11 +58,20 @@ export function OfflineHeroControl({ offline }: { offline: OfflineBook }) {
         <div className="offline-ready">
           <p role="status">
             <CheckCircle2 size={16} aria-hidden="true" />
-            <span>تم تجهيز الكتاب بنجاح{offline.usageMb ? ` · ${offline.usageMb} م.ب على هذا الجهاز` : ""}</span>
+            <span>تم تجهيز الكتاب بنجاح{offline.usageMb ? ` · ${offline.usageMb} م.ب على هذا الجهاز` : ""}{offline.persisted ? " · محفوظ بشكل دائم على الجهاز" : ""}</span>
           </p>
           <button type="button" className="offline-remove-button" onClick={() => void offline.removeDownload()} aria-label="إزالة المحتوى المنزّل من الجهاز">
             <Trash2 size={14} aria-hidden="true" /> إزالة من الجهاز
           </button>
+          {offline.pdfCached ? (
+            <p className="offline-pdf-status" role="status">
+              <CheckCircle2 size={14} aria-hidden="true" /> ملف PDF محفوظ على الجهاز
+            </p>
+          ) : (
+            <button type="button" className="offline-remove-button" onClick={() => void offline.downloadPdf()} disabled={offline.pdfBusy} aria-label="تنزيل ملف PDF للقراءة دون اتصال">
+              <Download size={14} aria-hidden="true" /> {offline.pdfBusy ? "جاري تنزيل ملف PDF…" : "تنزيل ملف PDF دون اتصال (21 م.ب)"}
+            </button>
+          )}
         </div>
       )}
       {offline.phase === "error" && (

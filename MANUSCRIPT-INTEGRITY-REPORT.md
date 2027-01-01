@@ -15,576 +15,123 @@ Every proposed correction must be verified against the original PDF or an author
 
 | Page | Detector | Example | Status |
 |---:|---|---|---|
-| 2 | `split_word` | `عقٍل من العدم` | **Needs verification** |
-| 3 | `split_word` | `عقٍل من العدم` | **Needs verification** |
-| 4 | `split_word` | `إلى كل من` | **Needs verification** |
-| 5 | `split_word` | `يِه ْم آَياِتَنا` | **Needs verification** |
-| 6 | `split_word` | `بها كل إنسان` | **Needs verification** |
 | 6 | `arabic_latin_mixture` | `،A` | **Needs verification** |
-| 7 | `split_word` | `سؤاٌل ال يصمت` | **Needs verification** |
-| 7 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 8 | `split_word` | `ابدأ من هنا` | **Needs verification** |
+| 6 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 7 | `broken_common_forms` | `شي ء` | **Needs verification** |
 | 8 | `arabic_latin_mixture` | `،C` | **Needs verification** |
-| 9 | `split_word` | `الكتاب في ثماني` | **Needs verification** |
 | 9 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 10 | `split_word` | `سؤاٌل لا يصمت` | **Needs verification** |
-| 10 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 11 | `split_word` | `الإسلام عن أسئلة` | **Needs verification** |
-| 12 | `split_word` | `دعاوى لا تثبت` | **Needs verification** |
+| 10 | `broken_common_forms` | `السؤ ال` | **Needs verification** |
 | 12 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 13 | `split_word` | `بصمٌة لا تتكرر` | **Needs verification** |
 | 13 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 16 | `split_word` | `بدل لا شيء؟` | **Needs verification** |
 | 16 | `broken_common_forms` | `رجٌل` | **Needs verification** |
-| 17 | `split_word` | `خرج من الغابة` | **Needs verification** |
 | 17 | `broken_common_forms` | `رجٌل` | **Needs verification** |
-| 18 | `split_word` | `خرج من الغابة` | **Needs verification** |
-| 19 | `split_word` | `شّدني في هذه` | **Needs verification** |
 | 19 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 20 | `split_word` | `الفيزياء عن البداية؟` | **Needs verification** |
-| 20 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 21 | `split_word` | `بداية؟ ما يقوله` | **Needs verification** |
-| 21 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 22 | `split_word` | `الفيزياء عن البداية؟` | **Needs verification** |
-| 22 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 23 | `split_word` | `كله لا يكون` | **Needs verification** |
+| 20 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
+| 21 | `broken_common_forms` | `السؤ ال` | **Needs verification** |
 | 23 | `arabic_latin_mixture` | `a،` | **Needs verification** |
-| 23 | `broken_common_forms` | `اعرتاض` | **Needs verification** |
-| 24 | `split_word` | `قبل أن أمضي` | **Needs verification** |
+| 23 | `broken_common_forms` | `السؤ ال` | **Needs verification** |
 | 24 | `broken_common_forms` | `اعرتاض` | **Needs verification** |
-| 25 | `split_word` | `ُيقال إن وجود` | **Needs verification** |
-| 25 | `broken_common_forms` | `االعرتاض` | **Needs verification** |
-| 26 | `split_word` | `سؤ ال لك` | **Needs verification** |
-| 27 | `split_word` | `كلها في نصف` | **Needs verification** |
+| 25 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
 | 27 | `broken_common_forms` | `أكرب` | **Needs verification** |
-| 28 | `split_word` | `االختيار ال يخلو` | **Needs verification** |
 | 28 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 29 | `split_word` | `فوجدنا أن كًّلا` | **Needs verification** |
 | 29 | `arabic_latin_mixture` | `y،` | **Needs verification** |
 | 29 | `broken_common_forms` | `االعرتاض` | **Needs verification** |
-| 30 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 30 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 32 | `split_word` | `قبل أن أضع` | **Needs verification** |
-| 33 | `split_word` | `أصحابها ثم نزنها` | **Needs verification** |
-| 33 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 34 | `split_word` | `أصحابها ثم نزنها` | **Needs verification** |
-| 34 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 35 | `split_word` | `اجتماعي أو نتاج` | **Needs verification** |
+| 30 | `broken_common_forms` | `السؤ ال` | **Needs verification** |
 | 35 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 36 | `split_word` | `أصحابها ثم نزنها` | **Needs verification** |
 | 36 | `arabic_latin_mixture` | `s،` | **Needs verification** |
-| 37 | `split_word` | `الثماني أن الحياة` | **Needs verification** |
-| 38 | `split_word` | `سؤ ال أصل` | **Needs verification** |
-| 39 | `split_word` | `ما ال نعلمه` | **Needs verification** |
-| 40 | `split_word` | `سؤ ال أصل` | **Needs verification** |
 | 40 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 41 | `split_word` | `نعرف في تجربتنا` | **Needs verification** |
-| 42 | `split_word` | `شوهد في الجماعات` | **Needs verification** |
 | 42 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 43 | `split_word` | `جسر لم ُيرصد` | **Needs verification** |
-| 44 | `split_word` | `المعلومة في الخلية` | **Needs verification** |
 | 44 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 45 | `split_word` | `سلسلة من الأحماض` | **Needs verification** |
-| 46 | `split_word` | `نيتشر ر يفيوز` | **Needs verification** |
 | 46 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 47 | `split_word` | `يجيب عن سؤال` | **Needs verification** |
-| 48 | `split_word` | `آثارها في الأحافير` | **Needs verification** |
-| 49 | `split_word` | `يستحق أن ُيفحص` | **Needs verification** |
-| 50 | `split_word` | `على ما في` | **Needs verification** |
-| 51 | `split_word` | `التفسير في الأول` | **Needs verification** |
-| 52 | `split_word` | `ماذا ال نعرف؟` | **Needs verification** |
-| 53 | `split_word` | `ما ال نعرفه` | **Needs verification** |
-| 54 | `split_word` | `فالتطور لا يجيب` | **Needs verification** |
-| 55 | `split_word` | `القوانين لا غيرها` | **Needs verification** |
-| 56 | `split_word` | `نقد من داخل` | **Needs verification** |
-| 57 | `split_word` | `البشر ية مراًرا` | **Needs verification** |
-| 58 | `split_word` | `اختلفنا في قراءة` | **Needs verification** |
 | 58 | `arabic_latin_mixture` | `y،` | **Needs verification** |
-| 59 | `split_word` | `نوبل في الطب` | **Needs verification** |
-| 60 | `split_word` | `رؤيتكم عن الخير` | **Needs verification** |
-| 61 | `split_word` | `بقي سؤ ااًل` | **Needs verification** |
 | 61 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 62 | `split_word` | `الآخر أن عبارات` | **Needs verification** |
-| 63 | `split_word` | `ثم لا يستطيعون` | **Needs verification** |
 | 63 | `arabic_latin_mixture` | `e،` | **Needs verification** |
-| 64 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 66 | `split_word` | `ومن هو هذا` | **Needs verification** |
-| 67 | `split_word` | `بعد أن فحصُت` | **Needs verification** |
-| 68 | `split_word` | `أول ال تفّس` | **Needs verification** |
-| 69 | `split_word` | `مراتب من اليقني` | **Needs verification** |
-| 69 | `broken_common_forms` | `اعرتاض` | **Needs verification** |
-| 70 | `split_word` | `أول لا بداية` | **Needs verification** |
+| 67 | `broken_common_forms` | `شي ء` | **Needs verification** |
+| 69 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
 | 70 | `arabic_latin_mixture` | `C،` | **Needs verification** |
-| 71 | `split_word` | `كّف عن الكلام` | **Needs verification** |
-| 71 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 72 | `split_word` | `فريد هو يل` | **Needs verification** |
-| 72 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 73 | `split_word` | `الرقم ال يجرب` | **Needs verification** |
-| 74 | `split_word` | `الذي لم يفّسره` | **Needs verification** |
 | 74 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 75 | `split_word` | `نعرف من الرصد` | **Needs verification** |
-| 76 | `split_word` | `كل ما كان` | **Needs verification** |
 | 76 | `arabic_latin_mixture` | `،a` | **Needs verification** |
-| 76 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 77 | `split_word` | `تلّخ ص موسوعة` | **Needs verification** |
 | 77 | `broken_common_forms` | `االعرتاض` | **Needs verification** |
-| 78 | `split_word` | `تحمل شر يًطا` | **Needs verification** |
-| 79 | `split_word` | `عندنا في الخبرة` | **Needs verification** |
-| 80 | `split_word` | `ولا بد من` | **Needs verification** |
-| 81 | `split_word` | `إلى ما هو` | **Needs verification** |
-| 81 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 82 | `split_word` | `معلن لا يقول` | **Needs verification** |
-| 83 | `split_word` | `حتى لو لم` | **Needs verification** |
-| 84 | `split_word` | `أفضل ما يؤسس` | **Needs verification** |
-| 85 | `split_word` | `فاحتمال أن تكون` | **Needs verification** |
-| 86 | `split_word` | `نظر ية فيز` | **Needs verification** |
-| 86 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 87 | `split_word` | `وأوضح ما يفّسرها` | **Needs verification** |
+| 86 | `broken_common_forms` | `شي ء` | **Needs verification** |
 | 87 | `arabic_latin_mixture` | `m،` | **Needs verification** |
-| 88 | `split_word` | `قبل أن نمضي` | **Needs verification** |
-| 89 | `split_word` | `ما في جسدك` | **Needs verification** |
-| 90 | `split_word` | `ما في السماء` | **Needs verification** |
-| 91 | `split_word` | `كان في قلبك` | **Needs verification** |
-| 92 | `split_word` | `من هو هذا` | **Needs verification** |
-| 93 | `split_word` | `إرادة لا يفّسر` | **Needs verification** |
-| 94 | `split_word` | `من هو هذا` | **Needs verification** |
-| 95 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 96 | `split_word` | `خبر عن غايتنا؟` | **Needs verification** |
-| 97 | `split_word` | `لدينا في الباب` | **Needs verification** |
-| 98 | `split_word` | `أفضل طر يق` | **Needs verification** |
-| 99 | `split_word` | `سؤ ال لك` | **Needs verification** |
-| 100 | `split_word` | `الخالق؟ سؤ ال` | **Needs verification** |
-| 101 | `split_word` | `هل هي متسقة` | **Needs verification** |
-| 102 | `split_word` | `الخالق؟ سؤ ال` | **Needs verification** |
-| 103 | `split_word` | `قبل أن أدخل` | **Needs verification** |
-| 104 | `split_word` | `مع ما نعرفه` | **Needs verification** |
 | 104 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 105 | `split_word` | `سؤال في القائمة` | **Needs verification** |
-| 106 | `split_word` | `أقرأ ما يؤمن` | **Needs verification** |
-| 107 | `split_word` | `واحد في ثلاثة` | **Needs verification** |
 | 107 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 108 | `split_word` | `المدينة مع ما` | **Needs verification** |
-| 109 | `split_word` | `نفسها من أربع` | **Needs verification** |
-| 110 | `split_word` | `الإله في النص` | **Needs verification** |
-| 111 | `split_word` | `يصادم ما ُر` | **Needs verification** |
-| 112 | `split_word` | `ما ال يثبت` | **Needs verification** |
-| 113 | `split_word` | `أهلها ثم نزنه` | **Needs verification** |
-| 114 | `split_word` | `الذي لا يعلم` | **Needs verification** |
-| 115 | `split_word` | `أقدم ما ُكتب` | **Needs verification** |
-| 116 | `split_word` | `قصد لا نقص` | **Needs verification** |
-| 117 | `split_word` | `لا بد من` | **Needs verification** |
-| 118 | `split_word` | `أجد من يبدأ` | **Needs verification** |
-| 119 | `split_word` | `ظهرت في أوروبا` | **Needs verification** |
-| 119 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 120 | `split_word` | `تعجز عن تفسير` | **Needs verification** |
-| 121 | `split_word` | `طرق لا تلتقي` | **Needs verification** |
-| 121 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 122 | `split_word` | `وهذا من حسناتها` | **Needs verification** |
-| 123 | `split_word` | `ُتسَّو ق باسم` | **Needs verification** |
-| 124 | `split_word` | `يرّد به أهل` | **Needs verification** |
-| 125 | `split_word` | `لا بد من` | **Needs verification** |
 | 125 | `arabic_latin_mixture` | `t،` | **Needs verification** |
-| 126 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 128 | `split_word` | `تصّوره عن الله` | **Needs verification** |
-| 129 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 130 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 131 | `split_word` | `ُقْل ُه َو` | **Needs verification** |
-| 132 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 133 | `split_word` | `الَّس ِب يَل` | **Needs verification** |
-| 134 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 135 | `split_word` | `فالمعنى أن الله` | **Needs verification** |
-| 136 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 137 | `split_word` | `يهدي من خلق` | **Needs verification** |
-| 138 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
-| 139 | `split_word` | `ِإَّنَم ا َأَنا` | **Needs verification** |
 | 139 | `broken_common_forms` | `رجٌل` | **Needs verification** |
-| 140 | `split_word` | `اإلسالم عن أسئلة` | **Needs verification** |
 | 140 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 141 | `split_word` | `محطة في الرحلة` | **Needs verification** |
-| 142 | `split_word` | `الإسلام أن النبوة` | **Needs verification** |
-| 143 | `split_word` | `بالسؤال عن حياته` | **Needs verification** |
-| 144 | `split_word` | `لوٌم له في` | **Needs verification** |
+| 141 | `broken_common_forms` | `الطر يق` | **Needs verification** |
 | 144 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 145 | `split_word` | `ْلَنا َع َلْيَك` | **Needs verification** |
-| 146 | `split_word` | `ُّنْؤِم َن َلَك` | **Needs verification** |
-| 147 | `split_word` | `يخي من هذا` | **Needs verification** |
-| 148 | `split_word` | `يَن َه اُدوا` | **Needs verification** |
-| 149 | `split_word` | `سؤال عن مصدر` | **Needs verification** |
-| 150 | `split_word` | `عليها نص سفلي` | **Needs verification** |
-| 151 | `split_word` | `بالتواتر في الصدور` | **Needs verification** |
-| 152 | `split_word` | `اإلسالم في التاريخ` | **Needs verification** |
-| 153 | `split_word` | `اإلسالم في الغرب` | **Needs verification** |
-| 154 | `split_word` | `اإلسالم في التاريخ` | **Needs verification** |
-| 155 | `split_word` | `نشأ في ضوء` | **Needs verification** |
 | 155 | `arabic_latin_mixture` | `e،` | **Needs verification** |
-| 156 | `split_word` | `فروع من أصل` | **Needs verification** |
-| 157 | `split_word` | `يَن ِع نَد` | **Needs verification** |
-| 158 | `split_word` | `فتناسب كل قوم` | **Needs verification** |
-| 159 | `split_word` | `ِف ي الِّد` | **Needs verification** |
-| 160 | `split_word` | `الدين مع تعدد` | **Needs verification** |
 | 160 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 161 | `split_word` | `بداية أم طارًئا؟` | **Needs verification** |
-| 162 | `split_word` | `األديان؟ سؤ ال` | **Needs verification** |
-| 163 | `split_word` | `التوحيد هو الأصل` | **Needs verification** |
-| 164 | `split_word` | `القرآن إن بعض` | **Needs verification** |
-| 165 | `split_word` | `القرآن عن التحريف؟` | **Needs verification** |
-| 166 | `split_word` | `كثير من علماء` | **Needs verification** |
 | 166 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 167 | `split_word` | `والإنجيل من اختلاف` | **Needs verification** |
 | 167 | `arabic_latin_mixture` | `k،` | **Needs verification** |
-| 168 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
-| 169 | `split_word` | `اَّلِذ ي َيِج` | **Needs verification** |
-| 170 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
-| 171 | `split_word` | `َتَقَّوَل َع َلْيَنا` | **Needs verification** |
 | 171 | `arabic_latin_mixture` | `،S` | **Needs verification** |
-| 172 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
-| 172 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 173 | `split_word` | `يمّج د المسيح` | **Needs verification** |
-| 174 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
 | 174 | `broken_common_forms` | `رجٌل` | **Needs verification** |
-| 175 | `split_word` | `وماذا عن سفر` | **Needs verification** |
-| 176 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
-| 177 | `split_word` | `قبل أن أقبل` | **Needs verification** |
-| 178 | `split_word` | `ُيستشهد به وما` | **Needs verification** |
-| 179 | `split_word` | `بالتالية هو ما` | **Needs verification** |
 | 179 | `arabic_latin_mixture` | `e،` | **Needs verification** |
-| 180 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 182 | `split_word` | `الدين عن الإنسان؟` | **Needs verification** |
-| 183 | `split_word` | `دين لا يكتفي` | **Needs verification** |
-| 184 | `split_word` | `خليفة في الأرض` | **Needs verification** |
-| 185 | `split_word` | `المجي ء إلى` | **Needs verification** |
-| 186 | `split_word` | `سنوات من العمل` | **Needs verification** |
-| 187 | `split_word` | `وهذا ما يجعل` | **Needs verification** |
-| 188 | `split_word` | `أخطر ما ُيطرح` | **Needs verification** |
-| 189 | `split_word` | `القرآن عن أصل` | **Needs verification** |
-| 190 | `split_word` | `خلق من طين` | **Needs verification** |
-| 191 | `split_word` | `الخلاف مع الأصل` | **Needs verification** |
-| 191 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 192 | `split_word` | `اَّلِذ ي َخ` | **Needs verification** |
-| 193 | `split_word` | `أكبر من الأحافير` | **Needs verification** |
+| 186 | `broken_common_forms` | `الطر يق` | **Needs verification** |
 | 193 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 194 | `split_word` | `لماذا لم ُيجبرنا` | **Needs verification** |
-| 195 | `split_word` | `ما هو االختبار؟` | **Needs verification** |
-| 196 | `split_word` | `لماذا لم ُيجبرنا` | **Needs verification** |
-| 197 | `split_word` | `يِه ْم آَياِتَنا` | **Needs verification** |
-| 198 | `split_word` | `لماذا لم ُيجبرنا` | **Needs verification** |
-| 199 | `split_word` | `اْهَتَدْو ا َز` | **Needs verification** |
-| 200 | `split_word` | `لماذا لم ُيجبرنا` | **Needs verification** |
-| 201 | `split_word` | `سألنا في الباب` | **Needs verification** |
-| 202 | `split_word` | `ِإ ن َتْج` | **Needs verification** |
-| 203 | `split_word` | `مفهومان ال يختلطان` | **Needs verification** |
-| 204 | `split_word` | `شي ء عبًثا` | **Needs verification** |
-| 205 | `split_word` | `جاعل في الأرض` | **Needs verification** |
-| 206 | `split_word` | `فإن ما وقع` | **Needs verification** |
-| 207 | `split_word` | `شي ء عن` | **Needs verification** |
-| 208 | `split_word` | `َعَز ْم َت` | **Needs verification** |
-| 209 | `split_word` | `فالمؤمن لا يستدعي` | **Needs verification** |
-| 210 | `split_word` | `تقّدم لا يغني` | **Needs verification** |
+| 199 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 204 | `broken_common_forms` | `شي ء` | **Needs verification** |
+| 207 | `broken_common_forms` | `شي ء` | **Needs verification** |
 | 210 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 211 | `split_word` | `انتهى كل شيء` | **Needs verification** |
-| 212 | `split_word` | `الذي لم يأخذ` | **Needs verification** |
-| 213 | `split_word` | `ِلُم ِم ْثَقاَل` | **Needs verification** |
-| 214 | `split_word` | `َأْذَهْبُتْم َط ِّي` | **Needs verification** |
-| 215 | `split_word` | `فالز يغ سبق` | **Needs verification** |
-| 216 | `split_word` | `هناك من أصحابها` | **Needs verification** |
-| 217 | `split_word` | `َأُلوَنَك َع ِن` | **Needs verification** |
-| 218 | `split_word` | `َم ا ِه` | **Needs verification** |
-| 219 | `split_word` | `الإنسان في القرآن` | **Needs verification** |
-| 220 | `split_word` | `إلهاًما من الخالق` | **Needs verification** |
-| 221 | `split_word` | `وأما أن الإيمان` | **Needs verification** |
-| 222 | `split_word` | `وماذا عن خلق` | **Needs verification** |
-| 223 | `split_word` | `الإلحاد عن الوجود` | **Needs verification** |
 | 223 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 224 | `split_word` | `دعاوى ال تثبت` | **Needs verification** |
-| 225 | `split_word` | `اَّلِذ ي َخ` | **Needs verification** |
 | 225 | `broken_common_forms` | `سيفّس ر` | **Needs verification** |
-| 226 | `split_word` | `دعاوى ال تثبت` | **Needs verification** |
-| 227 | `split_word` | `بوعيه لا بحجمه` | **Needs verification** |
-| 228 | `split_word` | `دعاوى ال تثبت` | **Needs verification** |
 | 228 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 229 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 230 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 230 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 231 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 231 | `broken_common_forms` | `رجٌل` | **Needs verification** |
-| 232 | `split_word` | `َيا ِع َباِد` | **Needs verification** |
 | 232 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 233 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 233 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 234 | `split_word` | `أنه لا بد` | **Needs verification** |
 | 234 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 236 | `split_word` | `رحلة في الكون` | **Needs verification** |
-| 237 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 238 | `split_word` | `يومان من ستة` | **Needs verification** |
-| 239 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 240 | `split_word` | `يومان من ستة` | **Needs verification** |
 | 240 | `arabic_latin_mixture` | `S،` | **Needs verification** |
-| 241 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 241 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 242 | `split_word` | `لاحظ فر يتز` | **Needs verification** |
-| 243 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 244 | `split_word` | `مستمًرا؛ و يكشف` | **Needs verification** |
-| 245 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
+| 241 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
 | 245 | `arabic_latin_mixture` | `s،` | **Needs verification** |
-| 246 | `split_word` | `ْتٌق ثم َفْتق` | **Needs verification** |
-| 247 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 248 | `split_word` | `ْتٌق ثم َفْتق` | **Needs verification** |
-| 249 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 249 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 250 | `split_word` | `ْتٌق ثم َفْتق` | **Needs verification** |
 | 250 | `arabic_latin_mixture` | `e،` | **Needs verification** |
-| 251 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 252 | `split_word` | `الآية إن السماء` | **Needs verification** |
-| 253 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 254 | `split_word` | `فلا بد من` | **Needs verification** |
 | 254 | `arabic_latin_mixture` | `A،` | **Needs verification** |
-| 255 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 255 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 256 | `split_word` | `جاء من النجوم` | **Needs verification** |
-| 257 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 257 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 258 | `split_word` | `جاء من النجوم` | **Needs verification** |
-| 259 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 259 | `arabic_latin_mixture` | `y،` | **Needs verification** |
-| 260 | `split_word` | `كٌّل في فلك` | **Needs verification** |
-| 261 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 262 | `split_word` | `كٌّل في فلك` | **Needs verification** |
-| 263 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
+| 260 | `broken_common_forms` | `شي ء` | **Needs verification** |
 | 263 | `arabic_latin_mixture` | `A،` | **Needs verification** |
-| 265 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 266 | `split_word` | `وشانكلين في مجلة` | **Needs verification** |
-| 267 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 268 | `split_word` | `ما ال نعرفه` | **Needs verification** |
 | 268 | `arabic_latin_mixture` | `h،` | **Needs verification** |
-| 269 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 270 | `split_word` | `وَبَر ٌد ينزل` | **Needs verification** |
-| 271 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 271 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 272 | `split_word` | `وَبَر ٌد ينزل` | **Needs verification** |
 | 272 | `arabic_latin_mixture` | `y،` | **Needs verification** |
 | 272 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 273 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 274 | `split_word` | `وحٌّد ال ُيرى` | **Needs verification** |
-| 275 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 275 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 276 | `split_word` | `وحٌّد ال ُيرى` | **Needs verification** |
-| 277 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 278 | `split_word` | `موٌج في األعماق` | **Needs verification** |
-| 279 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 280 | `split_word` | `خاصية في النصوص` | **Needs verification** |
 | 280 | `arabic_latin_mixture` | `e،` | **Needs verification** |
-| 281 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 282 | `split_word` | `ّعد في السماء` | **Needs verification** |
-| 283 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 284 | `split_word` | `ّعد في السماء` | **Needs verification** |
 | 284 | `arabic_latin_mixture` | `a،` | **Needs verification** |
-| 285 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 286 | `split_word` | `الوتد ما ُيَدّق` | **Needs verification** |
-| 286 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 287 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 288 | `split_word` | `ولا بد من` | **Needs verification** |
 | 288 | `arabic_latin_mixture` | `S،` | **Needs verification** |
-| 289 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 290 | `split_word` | `ُتلِّق ح الريُح` | **Needs verification** |
-| 291 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 292 | `split_word` | `رحلة في خلق` | **Needs verification** |
-| 293 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 294 | `split_word` | `قبل أن ترى` | **Needs verification** |
-| 295 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 296 | `split_word` | `قبل أن ترى` | **Needs verification** |
 | 296 | `broken_common_forms` | `سؤاًلا` | **Needs verification** |
-| 297 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 297 | `arabic_latin_mixture` | `a،` | **Needs verification** |
-| 298 | `split_word` | `يقّر ر الجنس؟` | **Needs verification** |
 | 298 | `arabic_latin_mixture` | `،X` | **Needs verification** |
-| 299 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 299 | `arabic_latin_mixture` | `،S` | **Needs verification** |
-| 300 | `split_word` | `يقّر ر الجنس؟` | **Needs verification** |
 | 300 | `arabic_latin_mixture` | `،X` | **Needs verification** |
-| 301 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 301 | `arabic_latin_mixture` | `a،` | **Needs verification** |
-| 302 | `split_word` | `قبل أن تفتح` | **Needs verification** |
-| 303 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 304 | `split_word` | `المفسرون عن الثالثة` | **Needs verification** |
-| 304 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 305 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 305 | `arabic_latin_mixture` | `s،` | **Needs verification** |
-| 306 | `split_word` | `والذكور في الخلية` | **Needs verification** |
-| 307 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 308 | `split_word` | `ميندز دي توريس` | **Needs verification** |
-| 309 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 310 | `split_word` | `الله في هذه` | **Needs verification** |
 | 310 | `arabic_latin_mixture` | `w،` | **Needs verification** |
-| 311 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 312 | `split_word` | `بصمٌة ال تتكرر` | **Needs verification** |
-| 313 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 314 | `split_word` | `وماذا في الآية` | **Needs verification** |
-| 315 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 316 | `split_word` | `لقومها؛ و يقول` | **Needs verification** |
-| 317 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 317 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 318 | `split_word` | `ومن كل شيء` | **Needs verification** |
-| 319 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 319 | `arabic_latin_mixture` | `s،` | **Needs verification** |
-| 319 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 320 | `split_word` | `الباحث في الإعجاز` | **Needs verification** |
-| 321 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 322 | `split_word` | `ولا بد من` | **Needs verification** |
-| 323 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 323 | `arabic_latin_mixture` | `،A` | **Needs verification** |
-| 324 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 326 | `split_word` | `جمعناها في مجالات` | **Needs verification** |
-| 327 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 328 | `split_word` | `ِإَّنا َخ َلْقَنا` | **Needs verification** |
 | 328 | `arabic_latin_mixture` | `،X` | **Needs verification** |
-| 329 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 330 | `split_word` | `ُيْر ِض ْعَن` | **Needs verification** |
-| 331 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 332 | `split_word` | `العناصر في النجوم` | **Needs verification** |
-| 333 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 333 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 334 | `split_word` | `ساعات ذر ية` | **Needs verification** |
-| 335 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 335 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 336 | `split_word` | `َو ِم ْن` | **Needs verification** |
-| 337 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 338 | `split_word` | `َلُخ ِم ْنُه` | **Needs verification** |
-| 339 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
 | 339 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 340 | `split_word` | `َتَر ِإ َلٰى` | **Needs verification** |
-| 341 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 342 | `split_word` | `َمَر َج اْلَبْح` | **Needs verification** |
-| 343 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 344 | `split_word` | `الَّس َم اَء` | **Needs verification** |
-| 345 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 346 | `split_word` | `َأنَز َل ِم` | **Needs verification** |
-| 347 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 348 | `split_word` | `َعَل ِف يَها` | **Needs verification** |
-| 349 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 350 | `split_word` | `َو ِم ْن` | **Needs verification** |
 | 350 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 351 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 352 | `split_word` | `اَأْلْر ِض َفَأْص` | **Needs verification** |
-| 353 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 354 | `split_word` | `الماء في نمو` | **Needs verification** |
-| 355 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 356 | `split_word` | `ِّب َو الَّنَوٰى` | **Needs verification** |
-| 357 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 358 | `split_word` | `ِم ن َش` | **Needs verification** |
-| 359 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 360 | `split_word` | `َم ا َدَّلُهْم` | **Needs verification** |
-| 361 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 362 | `split_word` | `َقْد َع ِلَم` | **Needs verification** |
-| 363 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 364 | `split_word` | `َيَرْو ا ِإ` | **Needs verification** |
-| 365 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 366 | `split_word` | `الأكسجين في الارتفاعات` | **Needs verification** |
-| 367 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 368 | `split_word` | `َيْخ ُر ُج` | **Needs verification** |
-| 369 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 370 | `split_word` | `َفاْغ ِس ُلوا` | **Needs verification** |
-| 371 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 372 | `split_word` | `َواْبَيَّض ْت َع` | **Needs verification** |
-| 373 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 374 | `split_word` | `ويبّينون أن الثوب` | **Needs verification** |
-| 375 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 376 | `split_word` | `الحياة في الأخلاقيات` | **Needs verification** |
-| 377 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 378 | `split_word` | `ِإَّنَم ا الَّص` | **Needs verification** |
-| 379 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 380 | `split_word` | `َفًّظ ا َغ` | **Needs verification** |
-| 381 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 382 | `split_word` | `الفساد في الدول` | **Needs verification** |
-| 383 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 384 | `split_word` | `اَناِت ِإ َلٰى` | **Needs verification** |
-| 385 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 386 | `split_word` | `َقٰىَض َر ُّبَك` | **Needs verification** |
-| 387 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 388 | `split_word` | `َفَأْعَر ُض وا` | **Needs verification** |
-| 389 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 390 | `split_word` | `الصخر ية في` | **Needs verification** |
-| 391 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 392 | `split_word` | `المحروق في مصر` | **Needs verification** |
-| 393 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 394 | `split_word` | `ِف ي اَأْلْر` | **Needs verification** |
-| 395 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 395 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 396 | `split_word` | `َو ِم َّم` | **Needs verification** |
-| 397 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 398 | `split_word` | `إضافية في الكون` | **Needs verification** |
-| 399 | `split_word` | `آيات في اآلفاق` | **Needs verification** |
-| 400 | `split_word` | `للتأمل في القرآن` | **Needs verification** |
-| 400 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 401 | `split_word` | `نزن ما يقولون` | **Needs verification** |
-| 401 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 402 | `split_word` | `نزن ما يقولون` | **Needs verification** |
-| 402 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 403 | `split_word` | `يوًم ا واثنا` | **Needs verification** |
-| 404 | `split_word` | `نزن ما يقولون` | **Needs verification** |
+| 367 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 389 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 391 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 395 | `broken_common_forms` | `الطر يق` | **Needs verification** |
 | 404 | `arabic_latin_mixture` | `،I` | **Needs verification** |
 | 404 | `broken_common_forms` | `طر يقة` | **Needs verification** |
-| 405 | `split_word` | `أرى في بعض` | **Needs verification** |
-| 406 | `split_word` | `الكلام لا ُيجارى؟` | **Needs verification** |
-| 407 | `split_word` | `يرى أن نظم` | **Needs verification** |
-| 408 | `split_word` | `الواحد في القرآن` | **Needs verification** |
-| 409 | `split_word` | `وبياٌن لا ُيجارى` | **Needs verification** |
-| 410 | `split_word` | `المهم أن نعرف` | **Needs verification** |
-| 411 | `split_word` | `َقاَل َر ِّب` | **Needs verification** |
-| 412 | `split_word` | `الصبح لا يظهر` | **Needs verification** |
-| 413 | `split_word` | `ونفخ في الصور` | **Needs verification** |
-| 414 | `split_word` | `ومن لم يعرف` | **Needs verification** |
-| 415 | `split_word` | `بناء له بدايات` | **Needs verification** |
-| 416 | `split_word` | `اَّلِذ ي َأْس` | **Needs verification** |
-| 417 | `split_word` | `مشيل كو يبرس` | **Needs verification** |
-| 418 | `split_word` | `تتحدث عن أحداث` | **Needs verification** |
-| 419 | `split_word` | `على ما بين` | **Needs verification** |
-| 420 | `split_word` | `َلَتْد ُخ ُلَّن` | **Needs verification** |
-| 421 | `split_word` | `قصًص ا عن` | **Needs verification** |
-| 422 | `split_word` | `نفسه في الدولة` | **Needs verification** |
-| 423 | `split_word` | `قصٌص عن أمم` | **Needs verification** |
-| 424 | `split_word` | `جاء به القرآن` | **Needs verification** |
 | 424 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 425 | `split_word` | `حتى مع من` | **Needs verification** |
-| 426 | `split_word` | `ِّللِّر َج اِل` | **Needs verification** |
-| 427 | `split_word` | `يعجبني في هذه` | **Needs verification** |
-| 428 | `split_word` | `الحجة من أن` | **Needs verification** |
-| 429 | `split_word` | `َفَلَّم ا اْس` | **Needs verification** |
-| 430 | `split_word` | `الحجة من أن` | **Needs verification** |
-| 431 | `split_word` | `احتطنا في الاستدلال` | **Needs verification** |
-| 432 | `split_word` | `خالصة ما مررنا` | **Needs verification** |
-| 432 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 433 | `split_word` | `عن أن يأتوا` | **Needs verification** |
-| 434 | `split_word` | `اْلَخ ْو ِف` | **Needs verification** |
-| 435 | `split_word` | `النكت في إعجاز` | **Needs verification** |
-| 436 | `split_word` | `المسلمون في العلم` | **Needs verification** |
-| 437 | `split_word` | `التأمل في آيات` | **Needs verification** |
-| 438 | `split_word` | `أبرز من تأمل` | **Needs verification** |
-| 439 | `split_word` | `أسهمت في عرض` | **Needs verification** |
-| 440 | `split_word` | `المستخدم في العّد` | **Needs verification** |
-| 441 | `split_word` | `يعلم ما في` | **Needs verification** |
-| 442 | `split_word` | `عند كل سؤال` | **Needs verification** |
-| 443 | `split_word` | `وضعُت في المقدمة` | **Needs verification** |
-| 443 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 444 | `split_word` | `الذي ال يقوله` | **Needs verification** |
-| 445 | `split_word` | `بعد كل هذه` | **Needs verification** |
-| 446 | `split_word` | `ِف ي الِّد` | **Needs verification** |
-| 447 | `split_word` | `يفهمها من أصغى` | **Needs verification** |
-| 448 | `split_word` | `بدأُت من لا` | **Needs verification** |
-| 448 | `broken_common_forms` | `الفيز ياء` | **Needs verification** |
-| 449 | `split_word` | `َلُهَو َح ُّق` | **Needs verification** |
-| 450 | `split_word` | `خلاصة ما انتهيُت` | **Needs verification** |
-| 451 | `split_word` | `َتْكُرَب وا َع` | **Needs verification** |
-| 452 | `split_word` | `ُبْد َر َّبَك` | **Needs verification** |
+| 443 | `broken_common_forms` | `شي ء` | **Needs verification** |
+| 446 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 448 | `broken_common_forms` | `الطر يق` | **Needs verification** |
+| 449 | `broken_common_forms` | `الطر يق` | **Needs verification** |
 | 452 | `arabic_latin_mixture` | `l،` | **Needs verification** |
-| 453 | `split_word` | `اسُتعملت في هذا` | **Needs verification** |
 | 453 | `broken_common_forms` | `تشر يع` | **Needs verification** |
-| 454 | `split_word` | `الإنسان في الدنيا` | **Needs verification** |
-| 455 | `split_word` | `الاسم أو المصطلح` | **Needs verification** |
-| 458 | `split_word` | `القارئ ما وجده` | **Needs verification** |
-| 460 | `split_word` | `لقارئ يؤ من` | **Needs verification** |
-| 461 | `split_word` | `القرآن في هذا؟` | **Needs verification** |
-| 462 | `split_word` | `الكون قد ُخ` | **Needs verification** |
-| 463 | `split_word` | `انتشر في اإلنرتنت` | **Needs verification** |
+| 460 | `broken_common_forms` | `السؤ ال` | **Needs verification** |
+
+## Extraction divergence (informational)
+
+Pages whose word-multiset similarity to the independent pypdf extraction is below 0.85: **338**. Divergence alone is not an error (diacritic/join handling differs); it marks pages worth human spot-checks.
+
+2 (0.75), 4 (0.68), 5 (0.32), 8 (0.71), 9 (0.82), 12 (0.65), 16 (0.35), 17 (0.72), 18 (0.78), 21 (0.80), 22 (0.70), 24 (0.80), 25 (0.83), 28 (0.81), 30 (0.82), 32 (0.34), 33 (0.82), 34 (0.73), 35 (0.83), 37 (0.83), 38 (0.82), 39 (0.78), 41 (0.83), 43 (0.73), 44 (0.76), 45 (0.65), 46 (0.80), 47 (0.78), 48 (0.74), 49 (0.71), 50 (0.76), 51 (0.83), 52 (0.70), 53 (0.75), 54 (0.75), 55 (0.72), 56 (0.70), 58 (0.81), 59 (0.67), 60 (0.81), 61 (0.80), 62 (0.77), 66 (0.35), 67 (0.64), 68 (0.74), 71 (0.80), 74 (0.78), 75 (0.71), 76 (0.83), 78 (0.78), 81 (0.69), 82 (0.76), 83 (0.72), 84 (0.80), 96 (0.35), 100 (0.83), 110 (0.83), 111 (0.84), 113 (0.70), 114 (0.75), 123 (0.83), 128 (0.35), 129 (0.66), 130 (0.61), 131 (0.37), 132 (0.82), 133 (0.43), 134 (0.34), 135 (0.83), 136 (0.51), 137 (0.78), 138 (0.69), 139 (0.70), 142 (0.61), 143 (0.36), 144 (0.63), 145 (0.31), 146 (0.68), 148 (0.75), 149 (0.43), 150 (0.67), 152 (0.79), 153 (0.70), 157 (0.34), 158 (0.59), 159 (0.69), 161 (0.78), 162 (0.78), 164 (0.70), 165 (0.69), 166 (0.71), 168 (0.81), 169 (0.40), 170 (0.58), 171 (0.62), 172 (0.63), 173 (0.52), 174 (0.71), 175 (0.84), 176 (0.75), 177 (0.84), 182 (0.32), 183 (0.66), 184 (0.63), 185 (0.64), 186 (0.58), 187 (0.80), 188 (0.80), 189 (0.17), 190 (0.79), 191 (0.76), 192 (0.67), 193 (0.82), 195 (0.57), 196 (0.62), 197 (0.44), 198 (0.79), 199 (0.65), 200 (0.82), 202 (0.70), 204 (0.72), 205 (0.34), 206 (0.55), 207 (0.72), 208 (0.17), 209 (0.76), 211 (0.70), 213 (0.70), 214 (0.68), 215 (0.85), 216 (0.79), 217 (0.37), 218 (0.34), 219 (0.55), 220 (0.60), 221 (0.66), 222 (0.70), 224 (0.81), 225 (0.67), 226 (0.54), 227 (0.79), 230 (0.34), 232 (0.65), 233 (0.58), 236 (0.39), 237 (0.52), 238 (0.78), 239 (0.70), 241 (0.79), 242 (0.58), 243 (0.59), 245 (0.78), 246 (0.82), 247 (0.61), 248 (0.83), 249 (0.80), 250 (0.75), 251 (0.66), 252 (0.69), 254 (0.77), 256 (0.44), 257 (0.65), 259 (0.58), 261 (0.58), 262 (0.81), 263 (0.61), 264 (0.42), 266 (0.60), 267 (0.75), 268 (0.82), 269 (0.60), 270 (0.68), 271 (0.63), 273 (0.70), 274 (0.76), 275 (0.74), 276 (0.85), 277 (0.78), 278 (0.69), 280 (0.73), 281 (0.76), 282 (0.58), 283 (0.67), 284 (0.82), 285 (0.73), 287 (0.76), 288 (0.71), 289 (0.67), 290 (0.73), 291 (0.78), 292 (0.40), 294 (0.26), 295 (0.79), 296 (0.82), 297 (0.68), 298 (0.72), 299 (0.71), 300 (0.85), 301 (0.81), 302 (0.57), 304 (0.84), 305 (0.76), 306 (0.79), 307 (0.44), 308 (0.79), 309 (0.79), 310 (0.69), 311 (0.60), 313 (0.82), 314 (0.68), 315 (0.74), 316 (0.80), 317 (0.50), 318 (0.64), 319 (0.79), 320 (0.59), 321 (0.82), 323 (0.52), 324 (0.59), 326 (0.44), 327 (0.59), 328 (0.55), 329 (0.59), 330 (0.68), 331 (0.64), 332 (0.60), 333 (0.66), 334 (0.69), 335 (0.70), 336 (0.66), 337 (0.55), 338 (0.63), 339 (0.52), 340 (0.63), 341 (0.56), 342 (0.57), 343 (0.57), 344 (0.61), 345 (0.63), 346 (0.57), 347 (0.63), 348 (0.61), 349 (0.59), 350 (0.58), 351 (0.55), 352 (0.49), 353 (0.55), 354 (0.66), 355 (0.61), 356 (0.57), 357 (0.66), 358 (0.60), 359 (0.65), 360 (0.64), 361 (0.66), 362 (0.63), 363 (0.54), 364 (0.65), 365 (0.59), 366 (0.64), 367 (0.65), 368 (0.66), 369 (0.66), 370 (0.72), 371 (0.64), 372 (0.66), 373 (0.59), 374 (0.71), 375 (0.53), 376 (0.54), 377 (0.67), 378 (0.61), 379 (0.54), 380 (0.45), 381 (0.54), 382 (0.57), 383 (0.53), 384 (0.61), 385 (0.57), 386 (0.60), 387 (0.62), 388 (0.67), 389 (0.58), 390 (0.53), 391 (0.54), 392 (0.47), 393 (0.53), 394 (0.49), 395 (0.52), 396 (0.52), 397 (0.66), 398 (0.60), 400 (0.34), 402 (0.77), 403 (0.26), 404 (0.76), 407 (0.78), 408 (0.76), 410 (0.43), 411 (0.39), 412 (0.42), 413 (0.46), 415 (0.61), 416 (0.43), 418 (0.69), 419 (0.71), 420 (0.79), 421 (0.75), 422 (0.67), 424 (0.65), 425 (0.41), 426 (0.44), 427 (0.83), 428 (0.76), 429 (0.68), 433 (0.41), 434 (0.32), 437 (0.78), 438 (0.83), 439 (0.83), 440 (0.50), 441 (0.19), 442 (0.36), 445 (0.80), 446 (0.77), 447 (0.72), 448 (0.82), 449 (0.78), 450 (0.79), 451 (0.60), 455 (0.33), 456 (0.35), 457 (0.22), 458 (0.72), 460 (0.47), 461 (0.49), 462 (0.53), 463 (0.54)
 
 ## Protected Quranic pages
 
@@ -592,6 +139,6 @@ No automatic replacement is permitted on these pages:
 
 5, 6, 129, 130, 131, 133, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 148, 149, 157, 158, 159, 162, 164, 165, 166, 168, 169, 171, 176, 183, 184, 185, 186, 189, 190, 192, 195, 196, 197, 198, 199, 202, 204, 205, 206, 207, 208, 209, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 222, 225, 226, 227, 228, 232, 233, 237, 239, 242, 247, 251, 256, 261, 266, 269, 273, 278, 282, 285, 289, 294, 299, 302, 307, 311, 314, 317, 318, 320, 321, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 403, 404, 410, 411, 412, 413, 415, 416, 418, 419, 420, 421, 422, 424, 425, 426, 429, 433, 434, 445, 446, 448, 449, 450, 451, 452
 
-## Correction ledger
+## Evidence-based repairs applied
 
-Corrections should be recorded with the original text, proposed correction, evidence, and verification status before being applied.
+`scripts/fix_manuscript.py` applied **367** repairs (word joins and known broken forms), each requiring same-page evidence from the independent pypdf extraction. See `MANUSCRIPT-FIX-LEDGER.md` for the full before/after record. Quranic pages were excluded from automated repair and still require manual verification against the printed page.

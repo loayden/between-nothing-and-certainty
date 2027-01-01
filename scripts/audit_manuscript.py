@@ -20,10 +20,9 @@ PDF = ROOT / "private/manuscript.pdf"
 REPORT = ROOT / "MANUSCRIPT-INTEGRITY-REPORT.md"
 
 KNOWN_PATTERNS = {
-    "split_word": re.compile(r"[\u0600-\u06ff]{2,}\s+[\u0600-\u06ff]{1,2}\s+[\u0600-\u06ff]{2,}"),
     "arabic_latin_mixture": re.compile(r"[\u0600-\u06ff][A-Za-z]|[A-Za-z][\u0600-\u06ff]"),
     "broken_common_forms": re.compile(
-        r"(رجٌل|سؤاًلا|الفيز ياء|اعرتاض|االعرتاض|سيفّس ر|أكرب|طر يقة|تشر يع)"
+        r"(رجٌل|سؤاًلا|الفيز ياء|اعرتاض|االعرتاض|سيفّس ر|أكرب|طر يقة|تشر يع|الطر يق|السؤ ال|شي ء)"
     ),
 }
 
@@ -43,12 +42,48 @@ def extract_pdf_pages() -> list[str]:
     return result.stdout.split("\f")
 
 
+def word_multiset(text: str) -> dict[str, int]:
+    # Letter cores with diacritics/tatweel removed, so legitimate vocalization
+    # differences between extractors do not dominate the similarity score.
+    counts: dict[str, int] = {}
+    for word in re.findall(r"[^\s\u061c\u202a-\u202e]+", text):
+        core = "".join(
+            ch for ch in word if "\u0621" <= ch <= "\u064a" and not ("\u064b" <= ch <= "\u065f") and ch != "\u0640"
+        )
+        if core:
+            counts[core] = counts.get(core, 0) + 1
+    return counts
+
+
+def jaccard(a: dict[str, int], b: dict[str, int]) -> float:
+    keys = set(a) | set(b)
+    if not keys:
+        return 1.0
+    inter = sum(min(a.get(k, 0), b.get(k, 0)) for k in keys)
+    union = sum(max(a.get(k, 0), b.get(k, 0)) for k in keys)
+    return inter / union if union else 1.0
+
+
 def main() -> int:
     source = json.loads(MANUSCRIPT.read_text(encoding="utf-8"))
     pages = source["pages"]
     pdf_pages = extract_pdf_pages()
     findings: list[tuple[int, str, str]] = []
     quran_pages: list[int] = []
+    divergence_pages: list[tuple[int, float]] = []
+
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(PDF))
+        import unicodedata
+
+        pypdf_pages = [
+            unicodedata.normalize("NFKC", page.extract_text() or "").replace("\x00", "")
+            for page in reader.pages
+        ]
+    except Exception:
+        pypdf_pages = []
 
     for page in pages:
         number = int(page["number"])
@@ -59,6 +94,10 @@ def main() -> int:
             match = pattern.search(text)
             if match:
                 findings.append((number, name, match.group(0)))
+        if number - 1 < len(pypdf_pages):
+            similarity = jaccard(word_multiset(text), word_multiset(pypdf_pages[number - 1]))
+            if similarity < 0.85:
+                divergence_pages.append((number, similarity))
 
     lines = [
         "# Manuscript Integrity Report",
@@ -84,8 +123,20 @@ def main() -> int:
     if not findings:
         lines.append("| — | — | No matches detected | — |")
 
+    ledger_path = ROOT / "MANUSCRIPT-FIX-LEDGER.md"
+    repair_count = 0
+    if ledger_path.exists():
+        ledger_text = ledger_path.read_text(encoding="utf-8")
+        repair_count = sum(1 for line in ledger_text.splitlines() if line.startswith("|") and "---" not in line and "Before" not in line)
+
     lines.extend(
         [
+            "",
+            "## Extraction divergence (informational)",
+            "",
+            f"Pages whose word-multiset similarity to the independent pypdf extraction is below 0.85: **{len(divergence_pages)}**. Divergence alone is not an error (diacritic/join handling differs); it marks pages worth human spot-checks.",
+            "",
+            ", ".join(f"{number} ({similarity:.2f})" for number, similarity in divergence_pages) or "None detected",
             "",
             "## Protected Quranic pages",
             "",
@@ -93,9 +144,9 @@ def main() -> int:
             "",
             ", ".join(str(number) for number in quran_pages) or "None detected",
             "",
-            "## Correction ledger",
+            "## Evidence-based repairs applied",
             "",
-            "Corrections should be recorded with the original text, proposed correction, evidence, and verification status before being applied.",
+            f"`scripts/fix_manuscript.py` applied **{repair_count}** repairs (word joins and known broken forms), each requiring same-page evidence from the independent pypdf extraction. See `MANUSCRIPT-FIX-LEDGER.md` for the full before/after record. Quranic pages were excluded from automated repair and still require manual verification against the printed page.",
         ]
     )
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")

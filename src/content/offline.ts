@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { chapterMedia } from "./chapter-media"
 import { manuscriptChunkLoaders, preloadManuscriptManifest } from "./reader"
 
-// Keep in sync with CACHE names in public/sw.js
+// Keep in sync with CACHE names and SITE_VERSION in public/sw.js
 export const BOOK_CACHE = "between-book-v1"
 const DONE_CHUNKS_KEY = "between-offline-chunks-v1"
+const SW_VERSION_KEY = "between-offline-sw-version"
+const PDF_URL = "/downloads/between-nothing-and-certainty.pdf"
+const INSTALL_DISMISSED_KEY = "between-install-dismissed-at"
 
 export type OfflinePhase = "idle" | "downloading" | "ready" | "error"
 
@@ -73,6 +76,18 @@ export function useOfflineBook() {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const [usageMb, setUsageMb] = useState<number | null>(null)
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  const [pdfCached, setPdfCached] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null)
+  const [installed, setInstalled] = useState(false)
+  const [installDismissed, setInstallDismissed] = useState(() => {
+    try {
+      return Date.now() - Number(localStorage.getItem(INSTALL_DISMISSED_KEY) ?? 0) < 30 * 24 * 3600 * 1000
+    } catch {
+      return false
+    }
+  })
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const reloadingRef = useRef(false)
 
@@ -99,6 +114,25 @@ export function useOfflineBook() {
     }).catch(() => null)
     return registrationPromiseRef.current
   }, [supported])
+
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
+    setInstalled(standalone)
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> })
+    }
+    const onInstalled = () => {
+      setInstalled(true)
+      setInstallPrompt(null)
+    }
+    window.addEventListener("beforeinstallprompt", onBeforeInstall)
+    window.addEventListener("appinstalled", onInstalled)
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall)
+      window.removeEventListener("appinstalled", onInstalled)
+    }
+  }, [])
 
   useEffect(() => {
     if (shouldRegisterSW()) void ensureRegistration()
@@ -137,6 +171,11 @@ export function useOfflineBook() {
     setProgress(0)
     try {
       await ensureRegistration()
+      try {
+        setPersisted(await navigator.storage.persist())
+      } catch {
+        // persistent storage is best-effort
+      }
       if (!navigator.serviceWorker.controller) {
         await new Promise<void>((resolve) => {
           const timer = window.setTimeout(resolve, 4000)
@@ -149,7 +188,21 @@ export function useOfflineBook() {
       const total = loaders.length + imageUrls.length + 1
       let done = 0
       let failed = 0
-      const doneSet = loadDoneChunks()
+      let doneSet = loadDoneChunks()
+      try {
+        const swText = await (await fetch("/sw.js", { cache: "no-store" })).text()
+        const version = swText.match(/SITE_VERSION\s*=\s*"([^"]+)"/)?.[1]
+        if (version) {
+          const storedVersion = localStorage.getItem(SW_VERSION_KEY)
+          if (storedVersion !== version) {
+            doneSet = new Set()
+            saveDoneChunks(doneSet)
+            localStorage.setItem(SW_VERSION_KEY, version)
+          }
+        }
+      } catch {
+        // version check is best-effort; skip logic still applies per chunk
+      }
       const report = () => setProgress(Math.min(100, Math.round((done / total) * 100)))
       report()
       for (const [key, load] of loaders) {
@@ -188,7 +241,7 @@ export function useOfflineBook() {
         for (const entry of performance.getEntriesByType("resource")) {
           try {
             const url = new URL(entry.name)
-            if (url.origin === location.origin && (url.pathname.startsWith("/src/") || url.pathname.startsWith("/node_modules/") || url.pathname === "/@vite/client" || /\.(css|woff2?|ttf)$/i.test(url.pathname))) {
+            if (url.origin === location.origin && (url.pathname.startsWith("/src/") || url.pathname.startsWith("/assets/") || url.pathname.startsWith("/node_modules/") || url.pathname === "/@vite/client" || /\.(css|woff2?|ttf)$/i.test(url.pathname))) {
               bootUrls.add(url.pathname + url.search)
             }
           } catch {
@@ -216,6 +269,67 @@ export function useOfflineBook() {
     }
   }, [supported, ensureRegistration])
 
+  const refreshPdfState = useCallback(async () => {
+    try {
+      const cache = await caches.open(BOOK_CACHE)
+      setPdfCached(Boolean(await cache.match(PDF_URL)))
+    } catch {
+      setPdfCached(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshPdfState()
+  }, [refreshPdfState])
+
+  const downloadPdf = useCallback(async () => {
+    if (pdfBusy) return
+    setPdfBusy(true)
+    try {
+      await ensureRegistration()
+      const cache = await caches.open(BOOK_CACHE)
+      if (!(await cache.match(PDF_URL))) {
+        const response = await fetch(PDF_URL)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const headers = new Headers(response.headers)
+        headers.delete("vary")
+        await cache.put(PDF_URL, new Response(response.body, { status: response.status, statusText: response.statusText, headers }))
+      }
+      setPdfCached(true)
+      setUsageMb(await estimateUsageMb())
+    } catch {
+      setPdfCached(false)
+    } finally {
+      setPdfBusy(false)
+    }
+  }, [ensureRegistration, pdfBusy])
+
+  const dismissInstall = useCallback(() => {
+    try {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, String(Date.now()))
+    } catch {
+      // ignore unavailable storage
+    }
+    setInstallDismissed(true)
+    setInstallPrompt(null)
+  }, [])
+
+  const promptInstall = useCallback(async () => {
+    if (!installPrompt) return
+    try {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice.catch(() => null)
+      if (choice?.outcome === "accepted") setInstalled(true)
+      else dismissInstall()
+    } catch {
+      dismissInstall()
+    }
+    setInstallPrompt(null)
+  }, [installPrompt, dismissInstall])
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const showInstall = supported && !installed && !installDismissed && (Boolean(installPrompt) || isIos)
+
   const removeDownload = useCallback(async () => {
     try {
       await caches.delete(BOOK_CACHE)
@@ -229,10 +343,11 @@ export function useOfflineBook() {
     }
     setPhase("idle")
     setProgress(0)
+    setPdfCached(false)
     setUsageMb(await estimateUsageMb())
   }, [])
 
-  return { supported, phase, progress, online, updateAvailable, usageMb, download, removeDownload, applyUpdate }
+  return { supported, phase, progress, online, updateAvailable, usageMb, persisted, pdfCached, pdfBusy, downloadPdf, installed, showInstall, isIos, promptInstall, dismissInstall, download, removeDownload, applyUpdate }
 }
 
 export type OfflineBook = ReturnType<typeof useOfflineBook>

@@ -145,7 +145,9 @@ export function KnowledgeAssistant({ onOpenChapter, onOpenSection, onOpenHit, co
       setMessages((current) => [...current, {
         id: `error-${Date.now()}`,
         role: "assistant",
-        text: "تعذّر الوصول إلى قاعدة المعرفة الآن. حاول مرة أخرى بعد قليل.",
+        text: navigator.onLine
+          ? "تعذّر الوصول إلى قاعدة المعرفة الآن. حاول مرة أخرى بعد قليل."
+          : "أنت غير متصل الآن، ونص الكتاب الكامل غير محفوظ على هذا الجهاز بعد، لذلك لا أستطيع البحث في المخطوط. نزّل الكتاب من زر «القراءة بدون إنترنت» ثم اسأل مجددًا. الأسئلة المنشورة ما زالت متاحة هنا مباشرة.",
       }])
     } finally {
       setLoading(false)

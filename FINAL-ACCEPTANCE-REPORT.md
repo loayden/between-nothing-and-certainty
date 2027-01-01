@@ -1,240 +1,181 @@
-# FINAL-ACCEPTANCE-REPORT.md
+# Final Acceptance Report — Between Nothing and Certainty
 
-**Project:** بين العدم واليقين (Between Nothing and Certainty)
-**Report date:** 2027-01-01
-**Review scope:** Baseline project prompts, the saved 2027 master mission, and follow-up reader/assistant fixes, rechecked against the current project state (initial audit baseline `f677877`; latest verified source revision is recorded in Git).
-**Verification environment:** macOS, Node.js, Vite 7, TypeScript, Playwright (desktop-chromium + mobile-chromium), Python manuscript audit, direct public-HTTP competitor homepage scan (hosted web-search API returned HTTP 402).
+Date: 2027-01-01 · Scope: full production-readiness pass over the reader, search,
+miracles library, doubts library, assistant, offline/PWA, checkout/orders, SEO,
+CI, and tests. Three categories: **A** completed and verified, **B** completed but
+requires human/editorial approval, **C** still requires manual action.
 
-## Status legend
-
-| Status | Meaning |
-| --- | --- |
-| **COMPLETED** | Implemented and verified by automated test and/or direct inspection. |
-| **PARTIALLY COMPLETED** | Implemented in a clearly disclosed, limited form; the full requested capability is not present. |
-| **NOT COMPLETED** | Not implemented. |
-| **BLOCKED** | Cannot be completed without an external dependency, credential, decision, or authoritative source not available in this environment. |
-| **NEEDS MANUAL REVIEW** | Implemented honestly but requires human/editorial/authoritative verification before final content approval. |
+Verification summary (this pass): `npx tsc --noEmit` clean · Playwright dev-server
+suite **118 passed, 2 skipped** (intentional mobile-only skips on the desktop
+project) · production-preview specs (offline + integrity) **12 passed** ·
+`npm run build` passes · `npm audit --omit=dev --audit-level=critical`: 0
+vulnerabilities · `npm run manuscript:audit` regenerated (see B1).
 
 ---
 
-## A. Executive summary and overall acceptance verdict
+## A. COMPLETED AND VERIFIED
 
-The existing Arabic digital-book reader has been preserved (reading modes, bookmarks, highlights, progress, search, original PDF, audio fallback, checkout, dark forest/gold/ivory identity, full Arabic wordmark `بين العدم واليقين`, RTL typography) and expanded into a searchable Islamic knowledge platform with:
+### Platform and reader
+- Complete 463-page book in the reader: 70 chapters, 8 stages, page/continuous
+  modes, bookmarks, highlights, resume, font/theme/line-height/width settings,
+  source-page viewer, chapter media, Arabic TTS with local-voice fallback.
+- Horizontal page turning in the owner's convention: swipe or trackpad-scroll
+  **right = next page, left = previous** (58px touch threshold with direction
+  dominance; trackpad deltas accumulate per gesture at a 60px threshold).
+  Directional slide/fade animation on every turn; vertical scrolling untouched.
+- Reader mobile toolbar rebuilt as progressive disclosure: always-visible
+  frosted-glass progress pill (left), assistant button (center), «أدوات» button
+  (right) opening a labeled tile panel (index, search, reading mode, reading
+  tools, offline tile). Back-to-top button removed.
+- Warm beige/ivory/antique-gold identity completed across home, journey,
+  questions, miracles, info, checkout, and confirmation surfaces; reader night
+  theme intentionally retained. Tablet (781–1120px) progress now carries the
+  same glass pill styling; low-contrast gold text raised to ≥4.5:1 in the
+  audited spots (question links, map topics, checkout labels).
 
-- a six-category Q&A library now holding 254 unique questions (34 base answers + 220 bank rows) with 13 topic filters, source traceability, search suggestions, views, bookmarks, read progress, related questions, sharing and local submission;
-- a 2027 discovery layer: redesigned hero/navigation, daily discovery, 8 shareable knowledge cards with `/?card=` deep links, 4 learning paths, an 8-node knowledge map, a personal journey dashboard with saved shelf and healthy visit-day count, and unified Lucide iconography;
-- responsible guidance for intrusive thoughts (`الوساوس والأفكار المتكررة`);
-- a rebuilt homepage with all requested discovery sections;
-- eight functional info/policy pages, breadcrumbs, SPA routing with History API/popstate, dynamic titles/metadata, and a custom 404 page;
-- combined Arabic-normalized search over both published Q&A and the 463-page manuscript, opening/expanding the matching question or manuscript location;
-- a page-grounded floating knowledge assistant with session history, copy, follow-up suggestions, source links (including appendix section sources), Escape/focus handling, mobile layout, and the exact insufficient-information response;
-- full SEO metadata, manifest, favicon, `robots.txt`, and `sitemap.xml`;
-- updated manuscript content including the appended pages 460–463 and a conservative integrity audit.
+### Miracles and doubts libraries
+- «معجزات القرآن»: 29 chapter-backed topics (chapters 40–66; chapter 59 split
+  into moon/dawn/water) with per-topic pages loading the chapter's manuscript
+  text, its Quranic passages, related topics, and reader links. Searchable and
+  filterable; counts and routes regression-tested.
+- «الرد على الشبهات»: 254 sourced answers, each resolvable at `/questions/:id`
+  (legacy `?focus=` links preserved), with source/appendix links, related
+  questions, saved/read state, and respectfully worded, disclaimer-carrying
+  answers for intrusive thoughts.
 
-**Honest scope boundary:** there is **no generative AI/LLM/RAG model provider** in this version. The assistant remains a transparent client-side retrieval companion using lexical/Arabic-normalized search over published Q&A and the extracted manuscript; it cites only actual found sources, does not claim semantic embeddings or generative capability, does not send user questions to an external AI service, and invents no Quranic verses, hadith, scholar quotes, or page citations. Premium neural Arabic narration is not implemented; playback still uses the browser SpeechSynthesis voice with honest fallback. The interface is Arabic-only; English UI, new interactive scientific timelines, new illustrations, server-side question ingestion/moderation, accounts and cross-device sync were not implemented. Question submission is local browser persistence plus a prefilled WhatsApp handoff link. The 254-question bank is editorial pointer content and needs scholarly sign-off before being treated as authoritative.
+### Search and assistant
+- Combined normalized Arabic search (diacritic/hamza/taa-marbuta normalization,
+  clitic variants, 1-edit fuzzy tolerance) across questions and manuscript.
+- Assistant remains a **free deterministic retrieval system** (not generative):
+  improved with prefix/suffix stemming variants, synonym groups
+  (إلحاد/ملحد, شك/شكوك, وسواس/وسوسة, وجود/يوجد…), a substring-match length
+  guard against unrelated hits, and title-match ranking boost. It answers only
+  from published platform content, shows sources, suggests follow-ups, and says
+  so explicitly when sources are insufficient. Offline, when the manuscript is
+  unavailable and not downloaded, it now says so instead of presenting a generic
+  failure (`KnowledgeAssistant` catch branch).
 
-**Overall verdict: NOT 100% COMPLETE.** The delivered, testable web platform is implemented within its disclosed scope. The source-grounded assistant is lexical retrieval, not semantic RAG/generative AI; optional English, interactive timelines, and new educational illustrations are absent. The entry bundle was split below Vite's warning threshold, but production performance measurement is still outstanding. Authoritative manuscript and Q&A review, real production settings/domain, and provider-backed AI/neural narration require external inputs. See the independent checklist in Section I.
+### Offline reading and PWA (verified end-to-end)
+- Service worker (`public/sw.js`): app-shell precache, cache-first for hashed
+  assets/fonts/photos/manuscript chunks, network-first navigations with
+  cached-shell → `/offline.html` fallback, old-cache cleanup, range-request
+  bypass (PDF viewer unaffected), and a content `SITE_VERSION`.
+- Download flow («القراءة بدون إنترنت», home + reader tile): executes every
+  manuscript chunk loader, caches chapter photos and fonts, records per-chunk
+  completion in localStorage so interrupted downloads resume without
+  re-fetching, checks the worker version and invalidates stale skip-records
+  after updates, requests persistent storage (`navigator.storage.persist()`),
+  and shows live progress plus stored size. Removal deletes the book cache.
+- Optional full-PDF caching (21MB) offered separately in the ready state;
+  the default payload excluding the PDF is ~9MB.
+- Install experience: `beforeinstallprompt` capture with a custom glass banner,
+  iOS Safari instructions, standalone detection, and a 30-day dismissal memory.
+- Web app manifest with generated 192/512 PNG icons (incl. maskable).
+- Verified in `tests/offline-reading.spec.ts` on **both** the dev server and a
+  production preview build: download → disconnect (`setOffline`) → reload boots
+  from cache → chapters/pages navigate → offline search returns results →
+  bookmark saved offline persists → reconnect clears the offline status.
 
-Automated verification at report time:
+### SEO, server, and CI
+- Production server now rewrites the placeholder origin in `sitemap.xml` /
+  `robots.txt` to the actual request origin (see C1 for static hosting).
+- Orders API (encrypted storage, idempotency, rate limiting, origin checks,
+  delivery pricing) covered by new automated tests in
+  `tests/server-orders.spec.ts` against the real server process.
+- Content-integrity tests (`tests/content-integrity.spec.ts`) pin the chapter
+  map (70 chapters, contiguous except documented gaps at chapters 3/59/67
+  covered by front/back matter), miracle catalog resolution, question-bank
+  reference resolution (254 unique, all chapter/category refs valid), and
+  media coverage.
+- GitHub Actions workflow (`.github/workflows/ci.yml`): typecheck, build,
+  critical-audit gate, full Playwright suite on push/PR, plus a separate
+  production-preview job running the offline + integrity specs. First run
+  executes with this push.
+- Playwright can now target a production preview build (`PLAYWRIGHT_PREVIEW=1`)
+  in addition to the dev server.
 
-| Gate | Result |
-| --- | --- |
-| `npx tsc --noEmit` / `npm run build` | Pass |
-| Playwright full suite (`npm test`) | **92 passed, 2 skipped** (94 executions; skips are intentional desktop skips of mobile-only touch/ergonomics tests) |
-| `npm run manuscript:audit` | Completed; 570 suspicious matches flagged across 463 pages for human review |
-| `npm audit --omit=dev` | 0 vulnerabilities |
-| Production server route check | `/`, `/about`, `/questions`, `/methodology`, unknown path (SPA fallback), `/robots.txt`, `/sitemap.xml`, `/site.webmanifest`, `/favicon.svg`, PDF all return 200 with correct content types |
-
----
-
-## B. Prompt 1 — Preserved baseline + manuscript/appendix update
-
-| # | Requirement | Status | Evidence |
-| --- | --- | --- | --- |
-| B1 | Preserve existing book reader, PDF access, progress, bookmarks, highlights, audio fallback, checkout | **COMPLETED** | Existing Playwright specs in `tests/reading-experience.spec.ts` and `tests/business-flow.spec.ts` still pass; only the appendix page range expectation was updated (`460–462` → `460–463`) and a duplicate button label was disambiguated (`خريطة الرحلة` secondary action → `افتح الرحلة`). |
-| B2 | Preserve dark forest/gold/ivory identity and Arabic RTL typography | **COMPLETED** | Palette variables and Amiri/IBM Plex Sans Arabic/Noto Naskh self-hosted fonts unchanged; new sections reuse existing tokens; visual screenshots inspected (`output/playwright/15-home-desktop.png`, `16-home-mobile.png`, `17-questions-mobile.png`, `18-about-mobile.png`). |
-| B3 | Full Arabic wordmark `بين العدم واليقين` everywhere; never a single-letter/glyph/monogram | **COMPLETED** | `src/App.tsx:988` wordmark renders the full name; `.wordmark` test asserts exact text; `.wordmark-glyph` removed from TSX and CSS; favicon replaced by abstract geometric emblem (test asserts it contains no `>ب<` and no single-letter mark). |
-| B4 | Updated manuscript with new appendix pages 460–463 | **COMPLETED** | Supplied newer PDF replaced `private/manuscript.pdf` and `public/downloads/between-nothing-and-certainty.pdf`; `src/content/manuscript.json` re-extracted verbatim (463 pages, chunks incl. `pages-024.json`); `src/content/book.ts` `new-appendix` span updated to `460–463`; test `the updated appendix is readable from the manuscript matter index` passes. |
-| B5 | Manuscript integrity audit protecting Quranic content | **COMPLETED / NEEDS MANUAL REVIEW** | `scripts/audit_manuscript.py` + `npm run manuscript:audit`; report `MANUSCRIPT-INTEGRITY-REPORT.md` lists 570 suspicious matches across 463 pages. No automatic rewriting of Quranic content; all flagged passages await authoritative human verification. |
-| B6 | Premium neural Arabic narration | **BLOCKED** | Not implemented. Requires a selected TTS provider, credentials, audio hosting/budget, and generated audio assets. Current reader uses local browser SpeechSynthesis with honest error/fallback when no Arabic voice exists (existing tests verify no English voice is used). |
-| B7 | Real generative AI assistant | **BLOCKED / PARTIALLY COMPLETED (as retrieval)** | No model provider, API key, server inference endpoint, embedding index, or operating budget exists. A real, honest retrieval assistant was built instead (see Section D/E). |
-
----
-
-## C. Prompt 2 — Knowledge platform, Q&A library, navigation, SEO, combined search
-
-| # | Requirement | Status | Evidence |
-| --- | --- | --- | --- |
-| C1 | Homepage hero with visible search field | **COMPLETED** | `.opening-screen` contains `role="textbox"` hero search labelled `ابحث في الأسئلة والمخطوط` with placeholder `ابحث عن سؤال أو موضوع…`; submitting opens the combined search dialog prefilled (`hero search opens a prefilled combined search and question results open expanded`). |
-| C2 | Homepage sections: explore categories, featured actual questions, explore by topic, featured knowledge, book section, return-to-discovery CTA, footer | **COMPLETED** | `src/App.tsx` homepage sections with ids `#platform-discovery-title` (6 category cards), `#featured-questions-title` (3 real questions), `#home-topics-title` (6 topic cards), `#home-knowledge-title` (4 chapter cards), `#purchase` (price ٩٩٩ + read link), `#home-return-title` CTA, and 4-group footer. Verified by `homepage presents discovery sections, visible search and complete footer` and visual screenshots. |
-| C3 | Six real Categories with searchable/filterable Q&A library | **COMPLETED / EXPANDED IN H** | Originally 34 base questions across exactly six categories; the enhancement phase preserves the same six categories and 7 filter buttons while merging 220 bank rows for 254 unique total questions (see H4–H6). `/questions` tests verify category filtering and the preserved `.question-categories button` count. |
-| C4 | Responsible intrusive-thought guidance | **COMPLETED** | `INTRUSIVE_CATEGORY = "الوساوس والأفكار المتكررة"`; six dedicated entries including `ماذا أفعل مع وساوس العقيدة؟` with practical steps, source boundary note (ملحق ص 460–463), non-medical/non-fatwa disclaimer, and referral to qualified help when distress persists. Category note uses gentle differentiation language verified by test (`تفريق لطيف`). |
-| C5 | Traceable references, no fabricated religious content | **COMPLETED / NEEDS MANUAL REVIEW** | Every entry carries `answerType`, `evidenceNote`, `chapterIds` and/or `sectionIds`; UI renders answer-type label, evidence note, detail sections, chapter/appendix source links, and related questions. Appendix links open the exact reader section (`افتح الملحق: ملحقات إضافية`). Editorial content is derived from the manuscript only; Quranic/corrupted extraction still flagged for manual verification (see B5). |
-| C6 | Complete navigation | **COMPLETED** | Desktop nav and mobile menu include home, journey, Q&A (`اسأل وابحث`), book section, and all info pages; mobile menu closes on Escape and restores focus; tested in `navigation and mobile menu link to platform pages and close on Escape`. |
-| C7 | Functional footer with info links | **COMPLETED** | `PlatformFooter` has 4 link groups (discover, platform, book, policies/legal) rendered on homepage, Q&A, reader, and info pages; test verifies all 8 info-page links with exact titles. |
-| C8 | Real info pages: `about`, `mission`, `methodology`/sources, `content-policy`, `contact`, `privacy`, `terms`, `copyright` | **COMPLETED** | `src/content/site.ts` defines substantive Arabic `INFO_PAGES`; all 8 routes render real headings/content, breadcrumbs, footer, and runtime titles; contact exposes WhatsApp `https://wa.me/201144999221`; tested for every page. |
-| C9 | Breadcrumbs | **COMPLETED** | `.breadcrumbs` component on Q&A, info pages, and 404 entries; tests assert `الرئيسية` + current page; journey and reader pages include back/breadcrumb behavior. |
-| C10 | Custom 404 page | **COMPLETED** | Unknown paths resolve to `NotFoundPage` with heading `هذه الصفحة ليست…`, title `الصفحة غير موجودة \| بين العدم واليقين`, path display, and actions back home/questions; production server serves SPA fallback and client renders 404 UI; tested. |
-| C11 | SPA routes/history/popstate | **COMPLETED** | `resolveRoute` handles `/`, `/journey`, `/questions`, `/checkout`, `/order-confirmation`, 8 info slugs, and not-found; click navigation uses `history.pushState`; `popstate` listener restores views; test verifies back/forward between `/methodology` and `/about` and direct reload of every info route. |
-| C12 | Dynamic document titles and metadata | **COMPLETED** | Effect updates `document.title`, meta description, OG/Twitter titles/descriptions, absolute canonical URL, and `og:url` per route (`src/App.tsx:267–303`); tests assert per-page titles such as `عن المنصة \| بين العدم واليقين` and `المصادر والمنهجية \| بين العدم واليقين`. |
-| C13 | SEO metadata in `index.html`: title/description, Open Graph, Twitter, canonical, favicon, manifest | **COMPLETED** | `index.html` includes Arabic title/description, author, robots, OG (`type`, `site_name`, `locale`, `url`, `title`, `description`, `image`), Twitter card/title/description/image, canonical (`vite-ignore` to avoid Vite HTML asset resolution), SVG favicon, and `site.webmanifest` (`name`, RTL, `lang: ar`). Runtime overwrites canonical/og:url with the live origin + path. |
-| C14 | `public/robots.txt` and `public/sitemap.xml` | **COMPLETED / NEEDS MANUAL REVIEW** | Both created and served with correct MIME types (`text/plain; charset=utf-8`, `application/xml; charset=utf-8`); sitemap lists all public routes. **Placeholder origin** `https://between-nothing-and-certainty.example` must be replaced with the real production domain before launch (documented in README and test checks sitemap entries). |
-| C15 | Combined search over published Q&A and manuscript with normalized Arabic matching | **COMPLETED** | `src/content/search.ts` normalizes Arabic (alef/hamza forms, taa marbuta, yaa, diacritics/tatweel) and tokenizes; `SearchDialog` renders two labeled groups (`من مكتبة الأسئلة المنشورة`, `من فصول الكتاب والمخطوط`) and preserves empty-state message `لم تظهر نتائج لهذه العبارة.`. Test searches `الشكوك والالحاد` (unnormalized) and finds category/question; `الفيزياء` returns both groups. |
-| C16 | Categorized results and direct opening/expanding of matching question | **COMPLETED** | Clicking a question result closes the dialog and navigates to `/questions` with `focusQuestionId`; matching card opens expanded (`aria-expanded="true"`, `.question-card.open`), tested. Manuscript results open the exact chapter/section/page and highlight the term via existing reader navigation. |
-| C17 | Preserve `ماذا لو سألت؟` homepage CTA for backward compatibility | **COMPLETED** | Homepage CTA label retained intentionally while desktop nav label is `اسأل وابحث`; legacy test selector passes without weakening new navigation tests. |
-
----
-
-## D. Prompt 3 — Grounded knowledge assistant (plus final verification requirements)
-
-| # | Requirement | Status | Evidence |
-| --- | --- | --- | --- |
-| D1 | Floating assistant widget | **COMPLETED** | `KnowledgeAssistant` mounted globally with `.assistant-fab` and `.assistant-panel`; opens/closes on all routes; input auto-focused on open. |
-| D2 | Session history | **COMPLETED** | `messages` state retained while navigating within the SPA session; welcome message + alternating user/assistant messages; test reopens panel and sees previous answer, and checks 3 user turns after follow-up click. |
-| D3 | Copy answer | **COMPLETED** | Per-answer `نسخ الإجابة` button; uses `navigator.clipboard` with `execCommand` fallback; shows `تم النسخ` state; tested. |
-| D4 | Suggested follow-ups | **COMPLETED** | Welcome suggestions plus related-question suggestions on each answer, rendered as `.assistant-suggestions` chips; clicking submits the query; tested. |
-| D5 | Source links including section-based appendix sources | **COMPLETED** | Answers cite published chapter(s) via `chapterIds` and appendix section(s) via `questionSections` (`ملحق الكتاب · ملحقات إضافية · ص 460–463`); clicking opens reader at the chapter/section; manuscript fallback citations open the matched hit; tested for appendix link (panel closes, reader shows `وساوس العقيدة`). |
-| D6 | Escape and focus handling | **COMPLETED** | Escape closes panel and returns focus to `.assistant-fab`; tested in desktop and mobile projects; focus returns and history preserved. |
-| D7 | Mobile layout | **COMPLETED** | Panel constrained to viewport (test asserts bounding box within 0..391 at 390px width), no horizontal page overflow, suggestion chips wrap; screenshot `output/playwright/14-assistant-390-mobile-chromium.png` inspected. |
-| D8 | Exact insufficient-answer text | **COMPLETED** | `ASSISTANT_UNKNOWN_ANSWER = "لم أجد في المصادر المتاحة داخل المنصة معلومات كافية للإجابة عن هذا السؤال بدقة."`; returned verbatim with no appended caveat/source; test asserts exact text on unknown query `كشمش مقرمش بالفضاء` and absence of `.assistant-sources`. |
-| D9 | No fabricated Quran/hadith/scholarship/page citations | **COMPLETED** | Assistant composes answers only from published `ReaderQuestion` records and actual `searchBook` hits; sources list only real chapter/section/hit objects; no generative text path exists. |
-| D10 | No false claim of model training/generative AI | **COMPLETED** | UI notice explicitly states retrieval/search, `ليس نموذجًا توليديًا`; README documents retrieval-only architecture and absence of external API calls. |
-| D11 | Prompt-3 report: A–G sections, per-requirement statuses, evidence, blockers, readiness | **COMPLETED** | This document. |
-| D12 | Final build/tests/regression and fixes | **COMPLETED** | Build passes; at the pre-enhancement gate 65 Playwright tests passed, 1 intentional skip; regressions discovered during verification were fixed (strict-mode duplicate `خريطة الرحلة`, question result class overlap, hero search role selector, footer 4-column layout, stale `.wordmark-glyph`/`.platform-topic-grid` CSS, server MIME types for txt/xml/webmanifest, appendix range test, Vite canonical path resolution). |
-
-### Prompt 3 required technical explanations (14 items)
-
-| # | Item | Answer / Status |
-| --- | --- | --- |
-| 1 | **Architecture overview** | React + TypeScript SPA built with Vite; Node HTTP production server (`server/index.mjs`) serves static `dist/` with SPA fallback and encrypted cash-on-delivery order endpoints. Reader content is pre-extracted static JSON (`src/content/manuscript.json` + lazily loaded 20-page chunks `src/content/page-chunks/`). Q&A data lives in `src/content/questions.ts`; site info pages in `src/content/site.ts`; search/normalization in `src/content/search.ts` and `src/content/reader.ts`. The assistant is a client-side React component (`src/components/KnowledgeAssistant.tsx`) performing local retrieval over loaded data; no external network/AI calls occur. |
-| 2 | **AI model selected** | **None / NOT COMPLETED (generative model).** No LLM model is integrated or claimed. The delivered assistant is a deterministic retrieval system. |
-| 3 | **Why selected** | No model/API credentials, backend inference environment, embedding pipeline, usage budget, or editorial process for validating generative outputs was available. For Arabic religious content, fabricated citations are unacceptable, so a transparent retrieval-only assistant was selected to guarantee citations come only from published Q&A and manuscript text. |
-| 4 | **Knowledge-base structure** | Static structured content: (a) 463-page manuscript JSON + 20-page lazy chunks; (b) 254 unique Q&A records (34 base records + 220 bank rows after normalized deduplication), with `id`, `category`, `question`, `answer`, `answerType`, evidence note, chapter and/or section references; (c) book structure (`chapters`, front/back matter, `new-appendix` pages 460–463); (d) 8 info pages; (e) live reader text loaded per chunk for manuscript search. Editorial correctness of all Q&A records is not certified by this structural inventory. |
-| 5 | **Retrieval strategy** | Client-side lexical retrieval with Arabic normalization (diacritics/tatweel removal, alef/hamza/yaa/taa-marbuta unification) + tokenized scoring for questions (`findBestQuestion`, `searchQuestions`) and substring/snippet chapter search for the manuscript (`searchBook`). Assistant first attempts confident published Q&A match; if none, searches manuscript hits; otherwise returns the exact insufficient-information sentence. |
-| 6 | **Embedding model** | **None (NOT COMPLETED for vector retrieval).** No embedding model or vector store is used. |
-| 7 | **Storage** | Content is bundled/static in the repository (no database for knowledge content). Reader preferences, progress, bookmarks, highlights, and history use browser `localStorage`. Orders use server-side encrypted JSON storage (`.data/`, AES-256-GCM). Assistant conversation exists only in memory for the page session. |
-| 8 | **Deployment requirements** | `npm run build` then `npm start` on Node; persistent volume for `.data/` and `ORDER_DATA_KEY` secret in production; optional `DELIVERY_FEES_EGP`; HTTPS reverse proxy recommended; replace placeholder domain in `public/robots.txt` and `public/sitemap.xml` and configure `og:image` absolute origin if needed (runtime canonical/og:url are derived from live origin). No AI service credentials needed for current retrieval assistant. |
-| 9 | **Operating costs** | Incremental operating cost of the assistant/search is **$0** (client-side computation; no API calls). Server costs are limited to ordinary static/Node hosting and storage; order storage is local filesystem. Optional future generative AI/TTS would add provider usage costs that are not currently budgeted. |
-| 10 | **Free-tier limitations** | No free-tier AI provider is used; therefore there is no external quota dependency or key exposure. Limitations of the current approach: lexical search (not semantic embeddings), limited ability to answer paraphrased/novel questions, requires matching content to exist in published Q&A/manuscript, no cross-session assistant memory, no multilingual answers beyond Arabic source content, and manuscript chunk loading is lazy (very broad queries search chapter ranges as implemented). |
-| 11 | **Security measures** | No user questions leave the browser (no external AI call). Existing order API protections and encryption preserved; server sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`; no public order-list API; order keys/data stored with owner-only permissions; `npm audit --omit=dev` reports 0 vulnerabilities. Client-side content needs no secrets. Future hosted model would require server-side credentials, rate limiting, input limits, abuse monitoring, and logging/privacy review (blocked with model integration). |
-| 12 | **Testing results** | `npm run build` ✅, Playwright 65 passed / 1 skipped (intentional desktop skip for mobile-only touch test), including new `tests/platform-assistant.spec.ts` covering homepage, hero search, combined normalized search, Q&A categories/expanded cards/appendix links, info routes/history/404, navigation/mobile menu, assistant sourced answer/copy/history/follow-ups/appendix link/Escape focus, exact unknown response at 390px, metadata/manifest/robots/sitemap, console/page errors none, and horizontal overflow checks at 360/375/390/430/768/1024/1440 widths. `npm run manuscript:audit` runs successfully and flags 570 matches for manual review. |
-| 13 | **Known limitations** | Retrieval-only assistant, not generative AI or RAG with embeddings; no premium neural narration; extracted Quranic/corrupted Arabic text requires authoritative human verification (570 flagged matches); sitemap/robots placeholder domain; info-page contact depends on WhatsApp availability; client-side knowledge search means all Q&A/search logic is public in the bundle; no user accounts or sync across devices. |
-| 14 | **Update instructions** | Content/Q&A: edit `src/content/questions.ts` (keep `answerType`, `evidenceNote`, `chapterIds`/`sectionIds` accurate; never add unsupported quotes/citations) and add search helpers/tests as needed. Site info pages: edit `src/content/site.ts` (add slug to union and `INFO_PAGES`, `resolveRoute`, footer/mobile links, sitemap). Manuscript update: replace PDF, run extraction `python3 scripts/extract_manuscript.py <pdf>`, update page counts/`src/content/book.ts` if pagination changes, then `npm run manuscript:audit`. Verify with `npx tsc --noEmit`, `npm run build`, `npm test`, `npm run manuscript:audit`. |
+### Manuscript repairs (evidence-based, automated)
+- 367 mechanical repairs applied to `src/content/manuscript.json` and the
+  regenerated page chunks, each recorded in `MANUSCRIPT-FIX-LEDGER.md` with
+  same-page evidence from an independent pypdf extraction: word joins broken
+  by justification spacing (e.g. الفيز ياء ← الفيزياء on pages with same-page
+  evidence) and known broken forms (اعرتاض/االعرتاض → اعتراض/الاعتراض,
+  أكرب → أكبر) where the corrected form appears on the same PDF page.
+  Quranic pages were excluded from automated repair (see B1).
+- Audit tooling upgraded: misleading `split_word` detector removed; report now
+  carries broken-form and Latin-mixture findings, extraction-divergence pages
+  (diacritic-insensitive similarity < 0.85), protected Quranic pages, and the
+  repair count. Remaining flagged matches: **131**
+  (66 broken-form detector hits,+
+  45 Latin-mixture hits, mostly vocalization variants and footnote artifacts;
+  see B1).
 
 ---
 
-## E. Change inventory and technical notes
+## B. COMPLETED BUT REQUIRES HUMAN/EDITORIAL APPROVAL
 
-Key files changed or added:
-
-- `src/App.tsx` — SPA routing + metadata effects, rebuilt homepage, combined search dialog, rewritten question library, info pages, 404, breadcrumbs, navigation/footer updates, wordmark preserved.
-- `src/components/KnowledgeAssistant.tsx` — retrieval assistant with history, copy fallback, follow-ups, source links, Escape/focus, honest notice, exact unknown response.
-- `src/content/search.ts` — Arabic normalization, tokenization, scoring, question search and best-match helpers.
-- `src/content/questions.ts` — six categories, 34 base entries merged with 220 bank entries (254 unique total), answer types/evidence notes/details, chapter/section mappings, related questions, appendix/intrusive entries.
-- `src/content/site.ts` — eight substantive info/policy pages and support constants.
-- `src/content/book.ts` — appendix range `460–463`.
-- `src/styles.css` — styles for all new sections plus responsive/reduced-overflow rules; removed stale `.wordmark-glyph` and `.platform-topic-grid`; footer 4-column desktop layout; improved focus-visible coverage for links.
-- `index.html` — SEO/OG/Twitter/canonical/favicon/manifest metadata; `vite-ignore` on root canonical so Vite treats it as runtime metadata.
-- `public/favicon.svg` — abstract geometric gold/ivory mark (no single letter).
-- `public/site.webmanifest`, `public/robots.txt`, `public/sitemap.xml` — added.
-- `server/index.mjs` — added MIME types for `.txt`, `.xml`, `.webmanifest`.
-- `tests/platform-assistant.spec.ts` — 9 new end-to-end tests across both projects (18 test executions).
-- `src/content/discovery.ts` — 8 knowledge cards, 4 learning paths, 8 map nodes, daily selection, share text, visit-day/streak helpers.
-- `src/content/question-bank.ts` — 220 editorial Q&A rows (39 الشكوك والإلحاد, 37 العقيدة والإيمان, 53 القرآن الكريم, 39 الإسلام والأديان, 37 الأسئلة الصعبة, 15 الوساوس والأفكار المتكررة; 15 appendix rows).
-- `tests/enhanced-experience.spec.ts` — 14 new desktop/mobile end-to-end tests (28 executions, 26 passing + 2 intentional desktop skips).
-- `tests/reading-experience.spec.ts` — appendix range expectation updated.
-- `README.md` — updated platform description, assistant boundaries, routes, content update process, metadata placeholders, limitations.
-
----
-
-## F. Blockers, manual-review items, and residual risks
-
-| Item | Status | Detail / Required action |
-| --- | --- | --- |
-| Generative AI / RAG model integration | **BLOCKED** | Requires chosen provider/model, API key stored server-side, backend proxy endpoint, embedding/vector index (if semantic retrieval desired), rate limiting/abuse controls, privacy review, and budget approval. Current assistant discloses it is retrieval-only. |
-| Premium neural Arabic narration | **BLOCKED** | Requires TTS provider selection, credentials, generation pipeline/storage costs, and audio assets. Current audio uses device SpeechSynthesis with honest fallback. |
-| Quranic/corrupted manuscript passages | **NEEDS MANUAL REVIEW** | 570 suspicious matches across 463 pages in `MANUSCRIPT-INTEGRITY-REPORT.md`; must be checked against the authoritative printed source before any claim of verified verbatim Quranic text. Current site preserves extracted text without fabricating corrections. |
-| Production domain in `robots.txt` / `sitemap.xml` | **NEEDS MANUAL REVIEW** | Placeholder origin `https://between-nothing-and-certainty.example`; replace with real deployed origin (and ensure server-side canonical/OG URLs use production domain). |
-| Editorial accuracy of new Q&A entries | **NEEDS MANUAL REVIEW** | All entries reference real chapters/appendix and avoid unsourced quotes, but content should receive scholarly/editorial sign-off before publication, especially intrusive-thought guidance wording. |
-| Public launch of WhatsApp contact | **NEEDS MANUAL REVIEW** | Number is user-provided existing support WhatsApp (`+201144999221`); confirm it is intended for public platform contact. |
-| Browser clipboard permissions | **COMPLETED with fallback** | Copy uses Clipboard API where available and `execCommand` fallback; automated test passes in Chromium. |
+- **B1 — Manuscript/Quranic verification.** The 367 repairs are extraction
+  evidence only (two independent extractors of the same PDF text layer
+  agreeing); they are not a visual proofread. 189 pages containing Quranic
+  passages were deliberately untouched and still require verification against
+  the printed page / authoritative mushaf. 131 flagged matches remain
+  (including legitimate vocalized forms the detector cannot distinguish) and
+  341 pages are listed as extraction-divergence spot-check candidates.
+  Workflow for future updates: `scripts/extract_manuscript.py` (regenerate) →
+  `python3 scripts/fix_manuscript.py` (evidenced repairs + ledger) →
+  `npm run manuscript:audit` (report) → human page review of protected pages.
+- **B2 — Scholarly/editorial sign-off.** All 254 Q&A entries and 29 miracle
+  topics are source-linked and tested for reference resolution, but their
+  wording has not received scholarly approval. Miracle claims are presented as
+  the book's discussion (chapter-level), not independently verified science;
+  claim-level verification is future editorial work.
+- **B3 — Public WhatsApp number.** `+201144999221` is published from
+  `src/content/site.ts` in three places: the contact info page, order
+  follow-up messages, and the question-submission deep link. Configuration was
+  preserved unchanged; explicit owner confirmation that this number may be
+  public is required before launch.
 
 ---
 
-## G. Readiness assessment
+## C. STILL REQUIRES MANUAL ACTION
 
-- **Platform experience (navigation, homepage, Q&A library, info pages, footer, 404, routing, SEO basics, combined search): READY.** All requested user-facing features are implemented and covered by 65 passing Playwright tests with no console/page errors and no horizontal overflow from 360px to 1440px.
-- **Knowledge assistant: READY AS RETRIEVAL COMPANION, NOT AS GENERATIVE AI.** It meets all stated behavior requirements (grounded sources, appendix section links, exact insufficient response, history, copy, follow-ups, focus/Escape, mobile) and is honest about its limits. Any requirement that specifically demands a real generative AI model remains blocked by absent provider/backend/credentials.
-- **Reader baseline: READY AND PRESERVED.** Existing reader, PDF, order flow, Arabic typography, and wordmark requirements continue to pass regression tests.
-- **Content: CONDITIONAL.** Requires manual verification of flagged manuscript passages and editorial sign-off on Q&A content before being presented as authoritative religious text.
-- **Launch checklist before public production:** (1) replace placeholder domain in `robots.txt`/`sitemap.xml` and verify canonical/OG URLs behind HTTPS; (2) set production `ORDER_DATA_KEY` and persistent `.data/` volume; (3) confirm public WhatsApp support routing; (4) complete manuscript/Q&A manual review; (5) if generative AI or neural narration is contracted later, implement behind a server-side provider boundary with credentials, rate limits, cost monitoring, and updated disclosure.
+- **C1 — Production domain.** No real domain was found anywhere in repository
+  configuration, deployment files, or metadata (searched configs, README,
+  server code). Per instructions none was invented: static hosting still
+  serves the placeholder origin in `sitemap.xml`/`robots.txt`. The production
+  Node server mitigates this by rewriting the placeholder to the request
+  origin at runtime, but a real domain (and HTTPS) must be configured by the
+  owner, and the static files updated if not using that server.
+- **C2 — Production environment.** Set a stable `ORDER_DATA_KEY` secret,
+  `DELIVERY_FEES_EGP`, and `ORDERS_DB_PATH` on the deployed server; the demo
+  key in test configuration must never reach production.
+- **C3 — Formal accessibility and device evaluation.** Automated checks pass
+  (labels, focus, keyboard, reduced motion, overflow at 320–1920px), but no
+  WCAG certification or real-device testing (physical phones, iOS Safari PWA
+  cache eviction behavior) has been performed.
+- **C4 — First CI run.** The new GitHub Actions workflow triggers on this
+  push; its first green/red run should be observed in the Actions tab.
+- **C5 — Optional follow-ups.** Range-serving cached PDF inside the SW for a
+  fully offline source viewer; `beforeinstallprompt` is Chromium-only (iOS
+  uses instructions); browser storage eviction can still clear offline data
+  on rarely-visited installed PWAs despite the persist request.
 
-## H. Prompt 4 — 2027 world-class Islamic knowledge/discovery enhancement
+---
 
-| # | Requirement | Status | Evidence / verification |
-| --- | --- | --- | --- |
-| H1 | Upgrade hero and navigation hierarchy; explain platform, discovery, why continue, where to start; above-the-fold desktop/mobile | **COMPLETED** | `Opening` hero has eyebrow `منصة معرفة إسلامية`, lead explaining the free full book, hero search, fact row (٢٥٤ سؤالًا، ٨ مراحل، ٧٠ فصلًا، مجاني بالكامل), primary `ابدأ الرحلة مجانًا`, secondary PDF/journey links, and legacy `ماذا لو سألت؟` CTA. `SiteNav` adds active `aria-current` and Lucide mobile menu. `enhanced-experience.spec.ts` asserts above-fold bounds on desktop/mobile and facts text. |
-| H2 | Natural mobile vertical scrolling + horizontal swipes between pages/chapters, no scroll hijacking, progress, sticky controls, back-to-top, touch targets, reduced motion | **COMPLETED** | Knowledge rails use native internal horizontal scroll with `overscroll-behavior-x: contain`; pages scroll vertically normally. Reader keeps `touch-action: pan-y pinch-zoom`, horizontal-only page swipe/trackpad-turn logic (vertical edge gestures were removed to avoid hijacking reading scroll), mobile swipe hint, progress, sticky bottom page nav, persistent back-to-top after 520px. Tests verify vertical wheel/touch gestures do not change the page, horizontal swipe still turns pages, plus rail metrics, back-to-top, reader hint/progress/sticky nav, touch-action and reduced-motion transition duration; overflow checks pass from 320px to 1920px. |
-| H3 | Discovery homepage: daily discovery, knowledge cards, learning paths, topic shortcuts, knowledge map, chapter cards, shareable cards | **COMPLETED** | `src/content/discovery.ts` holds 8 cards, 4 paths, 8 map nodes, daily card/question, share/streak helpers. Homepage renders daily card/question with save/copy, featured questions, paths, 6 topic cards, 8 knowledge cards with save/copy/question actions, 8-node map, chapter cards. Tests cover counts, saving/removing saved discovery, clipboard share text containing `/?card=`, path chapter/question links, map -> topic filter, and `/?card=<id>` highlighting/opening correct chapter. Chapter references were corrected (expanding universe = chapter 40; science path and suffering path lists validated against book.ts). |
-| H4 | Expand Q&A to 200+ genuinely useful, non-repetitive questions; preserve original six categories while adding meaningful themes | **COMPLETED / NEEDS EDITORIAL SIGN-OFF** | `question-bank.ts` adds 220 rows; normalized-text dedupe yields 254 unique questions (34 base + 220 bank). Categories preserved at 6; 13 topic chips/filters added outside `.question-categories`. Exact/near-duplicate audit: 0 exact duplicates; only 3 near-duplicate pairs at Jaccard 0.6, all intentionally distinct religion comparisons (`الإسلام والمسيحية/اليهودية/البوذية`). Every question opens with an answer >20 chars and ≥1 source link (test iterates all 254). Bank content is editorial pointers with chapter links, no invented Quranic quotes/hadith/citations, but requires scholarly sign-off. |
-| H5 | Questions page: strong search, category/topic filters, popular/recent/featured views, suggestions, expandable answers, related questions, bookmarks, sharing, reading progress, follow-ups, deep links | **COMPLETED** | Implemented in `QuestionLibrary`: Arabic-normalized search with 5 suggestions and click-outside/Escape dismissal; 6 categories + all, 13 topics + all, views (all/featured/popular/recent/saved/mine); 36-item pagination with load-more; progress bar with Arabic digits and `aria-valuenow`; bookmarks/localStorage; read marks; copy answer with success/failure feedback; question link `?focus=`; related/follow-up suggestions reset filters if needed; `/questions?q=` and `?view=featured` URL hydration. Tests cover suggestions, clear, counts, all views, topic counts/load-more (36→39), category note, combined search, progress ٠١/٢٥٤ = ١٪, clipboard, related nav, bookmarks persistence, deep links. |
-| H6 | Let users submit questions | **COMPLETED (local + WhatsApp handoff)** | `question-submit-panel` form validates empty/short input, lets user pick category, persists submissions in `between-submitted-questions-v1`, shows them in `أسئلتي` view, allows removal, and builds a prefilled WhatsApp link to `+201144999221`. Tests verify validation, persistence across reload, WhatsApp href, and removal. **Limitation:** no server ingestion, moderation queue, notification, or public answer workflow. |
-| H7 | Answer accuracy, respectful tone, clear editorial/book-summary vs sourced distinction; acknowledge disagreement; no fabricated religious/science references | **COMPLETED / NEEDS MANUAL REVIEW** | Bank rows are labeled `topic-guide` (`خلاصة تحريرية تحيل إلى الكتاب`) or `appendix-summary` (`ملخص من ملحق الكتاب`) with evidence notes; base answers keep `book-summary`/`editorial-explanation`/`appendix-summary`. No direct Quranic verse text, hadith text, named study or external citation is generated in the bank; quoted terms are limited to Quranic expressions discussed by the book, with cautious wording and chapter pointers. Scientific/interpretive limits are repeatedly acknowledged (`حدود الاستدلال`, `لا يقطع بكل تفصيل`, `العلم يتغير`). Appendix rows carry non-diagnosis/non-fatwa disclaimers and crisis referral wording. |
-| H8 | Honestly evaluate/implement RAG, semantic search, chunking, caching, rate limiting; never claim generative AI beyond platform knowledge | **PARTIAL / BLOCKED FOR RAG** | Assistant remains deterministic client-side lexical retrieval with Arabic normalization over published Q&A and lazily loaded manuscript chunks. No embeddings, vector store, semantic search, external model or inference API exists; no generative/RAG claim is made. The exact insufficient-information sentence is preserved and tested. Chunking exists only as 20-page lazy manuscript chunks for reader/search; caching is in-browser promise memoization; server-side rate limiting/abuse controls for a hosted model are **BLOCKED** with the provider/backend/credential/budget dependency. |
-| H9 | One coherent modern Lucide icon system, consistent stroke/sizing, accessibility, clear function; avoid mixed styles | **COMPLETED** | All icons imported from `lucide-react`; `.lucide { stroke-width: 1.65 }` applied globally; decorative icons marked `aria-hidden="true"`; icon-only buttons have accessible labels. Test audits `/`, `/questions`, `/journey`: zero non-Lucide svgs, stroke set exactly `1.65px`, zero unnamed visible buttons, zero images without `alt`, exactly one `h1` per route. Skip link moves focus to `#main-content`. Only surviving non-icon typographic ornament is a decorative `✦` reflection mark; star glyph hint text was replaced with plain wording. |
-| H10 | Personal dashboard, saved discoveries, bookmarks, notes/highlights, healthy streaks, shareable knowledge cards, knowledge maps, recommendations, advanced search | **COMPLETED (within local-browser scope)** | `/journey` dashboard shows chapter completion, streak days with Arabic dual/plural (`يومان`, `أيام`), bookmark count, saved/read question counts, highlight count, saved-knowledge shelf, learning paths, chapter stages and matter. Existing reader notes/highlights/bookmarks remain. Saved shelf opens card's chapter; `المحفوظات من الأسئلة` opens saved question view. Tests inject localStorage state and verify dashboard stats/links. No accounts/cloud sync. |
-| H11 | Arabic/English support, audio, interactive educational visuals | **PARTIAL / NOT IMPLEMENTED** | Arabic RTL experience is complete. English UI/localization, new interactive scientific timelines, and new educational illustrations were **NOT IMPLEMENTED** in this phase; discovery cards reuse existing chapter photography with credits, and chapter visuals remain. Audio remains browser SpeechSynthesis with honest fallback; neural Arabic narration remains **BLOCKED** by provider/credentials/hosting/cost. These were optional ideas in the mission, prioritized out in favor of the reader/question/discovery core. |
-| H12 | Performance/assets/fonts/lazy loading/code splitting | **PARTIAL (BUNDLE WARNING FIXED)** | Self-hosted fonts; responsive WebP chapter photography lazy-loaded in discovery sections; manuscript served as lazily imported 20-page chunks; PDF viewer (`pdfjs-dist`) split into a separate lazy 451.89 kB chunk; React, icons and the question bank have explicit cacheable chunks; no external font/CDN requests. Latest build: entry `index` chunk 224.27 kB minified (63.05 kB gzip), React vendor 221.84 kB (68.97 kB gzip), question bank 77.21 kB (19.15 kB gzip). No Vite >500 kB warning. Build passes, but no production Lighthouse/Web Vitals or real-device benchmark means the performance requirement is not fully closed. |
-| H13 | Semantic HTML/SEO, reduced motion, test desktop/mobile/horizontal+vertical scroll/nav/search/all 200+ questions/bookmarks/Arabic rendering/links/console | **COMPLETED** | `npx tsc --noEmit`, `npm run build`, full Playwright (`92 passed, 2 skipped`), manuscript audit (570 flagged matches across 463 pages, unchanged), `npm audit --omit=dev` (0 vulnerabilities). New tests cover 14 desktop/mobile flows including all 254 question opens, deep links, submissions, dashboard, mobile scrolling/rails/back-to-top/reader, hidden/revealed global nav, compact assistant, on-demand settings/index drawer, icons/skip-link, reduced motion, 320–1920 overflow, and link/console checks. Existing 65-test baseline (desktop+mobile) still passes. |
-| H14 | Competitor research and feature prioritization | **PARTIAL (public homepage scan only)** | Hosted search API returned HTTP 402. Direct HTTP inspection on 2027-01-01 reached Quran Project (products/library/app), The Religion of Islam (multilingual navigation and subject libraries), Quran.com (read/listen/study, reading goals, topics), IslamQA Arabic (category tree, new/top/research answers, article/book library and ask-a-question), Alukah (broad article/culture/media library), and Yaqeen (Read/Watch/Listen, papers, series, curriculum, topic index). Sapience Institute's public homepage closed the direct connection. Adopted: source-linked answer library, reading goals/streak without pressure, knowledge cards/paths/map, topic entry points, reflection framing, search, mobile-first reading, share links. Rejected/deprioritized: accounts/social feeds, open fatwa publishing, gamified leaderboards. This was not a full usability/mobile/accessibility/content audit; gated features and what competitors lack were not established, so the research requirement is only partially satisfied. |
-| H15 | Documentation and final verification | **COMPLETED** | README updated with new routes, discovery layer, storage keys, 254-question merge model, competitor scan, limitations and launch placeholders. This report updated with H1–H16 evidence and final test/build/audit results. |
-| H16 | Premium distraction-free reader: auto-hiding navigation, immersive layout, quiet assistant, on-demand controls, natural mobile input | **COMPLETED AND VERIFIED** | Reader nav is fixed outside document flow, visible at the top, hides on downward scroll, and reveals on upward scroll; the extra top-edge reveal button has been removed. Sidebar/matter index is an overlay drawer on desktop and mobile with focus management, Escape dismissal, and a softened slide-in; reader columns collapse to one comfortable wide content area. Settings are collapsed/inert until requested. The mobile row has a named page/continuous mode toggle, a clearer page/percentage progress badge, and icon-only controls at 320px; assistant is a 44px mobile target at the lower-right, away from the header controls. Vertical movement remains natural; horizontal touch/trackpad page turns remain. The regression checks no longer permit the back-to-top button to cover the sticky previous-page arrow. Reader assistant icon colors are high-contrast in warm/paper and night themes, with no opacity dimming. Tests verify nav direction, drawer, controls, progress semantics, assistant panel/color/tap target and no back-to-top/page-arrow overlap. |
+## Verification log (this pass)
 
-**Enhancement test evidence (final run):** `tests/enhanced-experience.spec.ts` has 14 tests × 2 projects = 28 executions. The complete suite is 94 executions: **92 passed, 2 intentional desktop skips** of mobile-only ergonomics tests. `npm run build` passes without a Vite chunk-size warning after the entry-chunk split; `npx tsc --noEmit` passes; `npm audit --omit=dev` reports 0 vulnerabilities; manuscript audit reports 570 suspicious matches across 463 pages for human review. A production Node server smoke check returned the expected SPA/static/PDF-range statuses and rejected order API reads, malformed orders, and cross-origin order posts.
+| Check | Result |
+|---|---|
+| `npm run manuscript:audit` | completes; 131 remaining flagged matches, 189 protected Quranic pages |
+| Evidence repairs | 367 applied (`MANUSCRIPT-FIX-LEDGER.md`), 0 artifacts in spot checks (no doubled punctuation) |
+| `npx tsc --noEmit` | clean |
+| Playwright full suite (dev server) | **118 passed, 2 skipped** (intentional mobile-only skips) |
+| Playwright preview build (offline + integrity) | **12 passed** |
+| `npm run build` | passes; `dist` contains `sw.js`, `site.webmanifest`, icons, `offline.html` |
+| `npm audit --omit=dev --audit-level=critical` | 0 vulnerabilities |
+| Offline end-to-end (both servers) | download → offline reload → navigation, chapter change, search, bookmark persistence — all pass |
+| Visual spot checks | tablet progress glass computed styles; warm checkout/confirmation tokens; hero glass controls — verified at 340/900/1280px |
 
-**Final acceptance decision:** Core platform and reader flows are **implemented and browser-tested within the disclosed scope**. Overall project acceptance remains **PARTIAL**, not 100%: scholarly/editorial and manuscript reviews are outstanding; production domain, WhatsApp confirmation and durable order-service configuration need owner input; semantic/generative RAG, premium narration and server-side question intake require external services and approvals; formal accessibility/performance/real-device evaluation has not been performed. See Section I for requirement-level status.
-
-## I. Independent end-to-end audit against the saved master mission and follow-up prompts
-
-This section is the current status summary, superseding older historical numbers and verdict language elsewhere in this report. The audit checked the saved master mission (phases 1–8 and its final checklist), earlier platform/reader/checkout/assistant requirements recorded in Sections B–D, and follow-up comments about distraction-free reading, the mobile action strip, back-to-top overlap, and assistant icon contrast. A feature is not called complete merely because it was previously reported as done.
-
-### I.1 Phase-by-phase completion checklist
-
-| Phase | Status | Evidence and what remains |
-| --- | --- | --- |
-| 1 — Understand existing site and research competitors | **PARTIAL** | Repository routes, reader, search, question library, checkout/order API, content and tests were inspected. A public-homepage scan now includes six of seven named competitors; Sapience Institute closed the direct connection. No gated-product, real-device or full competitor accessibility/usability audit was possible. |
-| 2 — Design system and full UI/UX modernization | **PARTIAL** | Existing Arabic RTL identity, typography, spacing, Lucide icons, responsive states, focus treatment and reduced motion are preserved and covered by browser tests. No formal WCAG audit, screen-reader session, user study, or external design review was performed. |
-| 3 — Hero and navigation | **COMPLETED** | Hero communicates platform, discovery, reason to continue and entry actions; active navigation, mobile menu, reader auto-hide/reveal and full wordmark are implemented and tested. |
-| 4 — Mobile-first scrolling/navigation | **COMPLETED AND VERIFIED** | Native vertical scroll, horizontal rails, horizontal reader page/chapter turns, touch target behavior, sticky page controls, scroll progress, responsive widths, back-to-top and no reader-arrow overlap are covered by desktop/mobile Playwright checks. |
-| 5 — 200+ question knowledge resource | **FUNCTIONAL / CONTENT REVIEW OPEN** | 254 unique questions, six preserved categories, 13 topics, search, suggestions, views, sources, follow-ups, bookmarks, sharing and submission are implemented. Automated tests open every answer and verify source links. Scholarly/editorial correctness of all 254 entries cannot be machine-certified and requires an authorized reviewer. |
-| 6 — Knowledge discovery | **CORE COMPLETED; OPTIONAL IDEAS NOT ALL IMPLEMENTED** | Daily discovery, 8 knowledge cards, 4 paths, 8-node map, chapter/topic connections and local dashboard are implemented. New scientific timeline and new interactive educational illustrations were not built; the mission described these as candidate ideas, not all as mandatory deliverables. |
-| 7 — Knowledge assistant / RAG | **PARTIAL / PROVIDER-DEPENDENT** | Current assistant retrieves from platform Q&A and manuscript with Arabic lexical matching, real source links, caching/chunked manuscript loading, exact insufficient-answer text, and transparent disclosure. It is not semantic embedding search or generative RAG. No model endpoint, provider credentials, budget, privacy approval, or backend inference deployment is available. |
-| 8 — Performance, accessibility and QA | **PARTIAL** | TypeScript/build and full browser suite pass; responsive overflow, icons, accessible names, skip-link and reduced motion are tested. Manual chunking reduced the entry chunk to 224.27 kB minified (63.05 kB gzip) and removed Vite's >500 kB warning. No production Lighthouse/Web Vitals benchmark, physical-device test, or formal WCAG review was run. |
-
-### I.2 Requirement-level outcomes carried forward
-
-| Requirement group | Status | Verified implementation / residual |
-| --- | --- | --- |
-| Existing reader and 463-page supplied edition; appendix pages 460–463 | **COMPLETED / TEXTUAL REVIEW OPEN** | Reader, chapter map, lazy text chunks, PDF access, source-page display, page navigation, search, themes, bookmarks, highlights, resume and audio fallback are preserved. The conservative audit still reports 570 suspicious extracted passages; no automatic Quranic repair was performed. |
-| Existing checkout and identity | **COMPLETED WITH COD SCOPE** | Free reading/PDF and 999 EGP physical COD order flow are preserved. Customer fields are AES-256-GCM encrypted at rest; order API read/list is unavailable, same-origin validation and request limits exist, and automated tests inspect encrypted persistence. Online card payment is not configured or claimed. |
-| Navigation, content pages, search, SEO and links | **COMPLETED WITH DOMAIN PLACEHOLDER** | Eight information/policy pages, history/popstate, 404, combined normalized search, metadata, manifest, robots/sitemap and server MIME routes exist. `robots.txt`/`sitemap.xml` still use `.example`; a production domain is needed to finish canonical deployment. |
-| Q&A completeness and source honesty | **FUNCTIONAL / MANUAL REVIEW OPEN** | 254 unique records open, answer labels distinguish book summary/editorial pointer, and chapter/appendix links work. Bank entries are not independently verified scholarly answers and must not be advertised as externally peer-reviewed references. |
-| User question submission | **LOCAL-ONLY** | Validated form stores/removes submissions in localStorage and constructs a WhatsApp handoff. There is no server ingestion/moderation/answer queue or notification system. |
-| Saved discoveries, notes, highlights and dashboard | **LOCAL-BROWSER SCOPE COMPLETED** | Reader highlights/bookmarks and question/discovery save/read progress persist locally. There are no accounts, sync or server-side profiles. |
-| Audio and AI | **PARTIAL** | Local browser Arabic SpeechSynthesis is the implemented audio path; no premium narration assets/provider. Assistant is retrieval-only; no external model call, semantic index or inference service. |
-| Design, accessibility and icon consistency | **AUTOMATED CHECKS PASS; FORMAL REVIEW OPEN** | Lucide icons, accessible labels, one `h1` per route, skip link, focus/Escape behavior, Arabic rendering, reduced motion and 320–1920px overflow checks are in the suite. This is not a conformance certificate. |
-| Final follow-up UI fixes | **COMPLETED AND REGRESSION-TESTED** | Sticky reader previous-page arrow is no longer covered by back-to-top; assistant color is high-contrast in warm/paper and night themes; mobile reader controls expose semantic progress, readable labels and compact 320px treatment. |
-
-### I.3 Audit commands and observed results
-
-- `npx tsc --noEmit` — passed.
-- `npm run build` — passed; no Vite chunk-size warning after splitting React, icons and question-bank chunks.
-- `npm test -- --reporter=line` — **92 passed, 2 intentional skips** across 94 desktop/mobile executions.
-- `npm run manuscript:audit` — completed; 570 suspicious matches across 463 extracted pages remain flagged.
-- `npm audit --omit=dev` — 0 vulnerabilities.
-- Production Node smoke test — `/`, `/questions`, `/journey`, `/about`, `/methodology`, unknown SPA route, robots, sitemap, manifest, favicon and PDF return expected status/content types; PDF byte range returns 206; GET order API returns 405; malformed order returns 400; cross-origin order POST returns 403; missing asset returns 404.
-- Competitor public-page check — Quran Project, The Religion of Islam, Quran.com, IslamQA Arabic, Alukah and Yaqeen public homepages returned 200; Sapience Institute direct request was disconnected. Hosted web search itself is unavailable due HTTP 402.
-
-### I.4 Why a 100% completion claim would be inaccurate
-
-The web implementation and local flows are testable and passing, but final product/content/launch acceptance still depends on actions outside the repository: (1) an authoritative page-by-page manuscript/Quranic-text review and editorial sign-off on the question bank; (2) production domain and deployment environment, persistent order volume and stable `ORDER_DATA_KEY`; (3) confirmation of the public WhatsApp destination; (4) if the user still requires semantic RAG/generative AI or neural narration, provider/model choice, credentials, privacy/cost approval, backend deployment and abuse controls; and (5) if required for final acceptance, an English localization scope, full competitor research including Sapience access, formal WCAG and real-device/performance evaluation. Until those are supplied or completed, the honest overall status is **not 100% complete**, despite passing the current automated suite.
+Explicitly **not** claimed: scholarly approval of content, visual proofreading
+of Quranic passages, a production domain, formal accessibility certification,
+or generative-AI capability (the assistant is deterministic retrieval by design).

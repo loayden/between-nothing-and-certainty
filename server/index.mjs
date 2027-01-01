@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs"
-import { stat } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
 import { createServer } from "node:http"
 import { extname, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -34,6 +34,27 @@ const server = createServer(async (request, response) => {
   if (["/api/orders", "/api/shipping-fees"].includes(request.url?.split("?", 1)[0] ?? "")) {
     await handleOrdersRequest(request, response)
     return
+  }
+  const seoPathname = request.url?.split("?", 1)[0]
+  if ((seoPathname === "/sitemap.xml" || seoPathname === "/robots.txt") && (request.method === "GET" || request.method === "HEAD")) {
+    try {
+      const raw = await readFile(resolve(distRoot, seoPathname.slice(1)), "utf8")
+      const proto = String(request.headers["x-forwarded-proto"] ?? "http").split(",")[0].trim()
+      const origin = `${proto}://${request.headers.host ?? "localhost"}`
+      const body = raw
+        .replaceAll("https://between-nothing-and-certainty.example", origin)
+        .replaceAll("between-nothing-and-certainty.example", new URL(origin).host)
+      response.writeHead(200, {
+        "Content-Type": seoPathname.endsWith(".xml") ? "text/xml; charset=utf-8" : "text/plain; charset=utf-8",
+        "Content-Length": Buffer.byteLength(body),
+        "Cache-Control": "no-cache",
+      })
+      if (request.method === "HEAD") response.end()
+      else response.end(body)
+      return
+    } catch {
+      // fall through to regular static handling
+    }
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD", "Cache-Control": "no-store" })
@@ -106,5 +127,7 @@ const server = createServer(async (request, response) => {
 })
 
 server.listen(port, "0.0.0.0", () => {
-  process.stdout.write(`Between Nothing and Certainty server listening on ${port}\n`)
+  const address = server.address()
+  const actualPort = typeof address === "object" && address ? address.port : port
+  process.stdout.write(`Between Nothing and Certainty server listening on ${actualPort}\n`)
 })
